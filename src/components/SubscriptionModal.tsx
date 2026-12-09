@@ -60,7 +60,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       setUsageFrequency(subscriptionToEdit.usageFrequency);
       setSatisfaction(subscriptionToEdit.satisfaction);
       setMemo(subscriptionToEdit.memo || '');
-      setNotifyDaysBefore(subscriptionToEdit.notifyDaysBefore || 3);
+      setNotifyDaysBefore(subscriptionToEdit.notifyDaysBefore ?? 3);
     } else {
       // 新規デフォルト (1ヶ月後・ローカルタイム基準)
       const defaultDate = formatLocalDate(addMonthsClamped(new Date(), 1));
@@ -290,8 +290,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             </div>
           </div>
 
-          {/* 次回請求日 & 決済方法 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* 次回請求日・事前通知日数・決済方法 */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">次回請求日 (更新日)</label>
               <input
@@ -299,6 +299,22 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 required
                 value={nextBillingDate}
                 onChange={(e) => setNextBillingDate(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">事前通知 (何日前)</label>
+              <input
+                type="number"
+                min="0"
+                max="30"
+                step="1"
+                value={notifyDaysBefore}
+                onChange={(e) => {
+                  const val = Math.max(0, Math.min(30, Math.floor(Number(e.target.value) || 0)));
+                  setNotifyDaysBefore(val);
+                }}
                 className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
             </div>

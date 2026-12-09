@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { Subscription } from '../types/subscription';
 import {
   downloadIcsFile,
+  getExportableCalendarSubscriptions,
   requestNotificationPermission,
 } from '../utils/calendar';
 import {
@@ -30,6 +31,8 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
 
   if (!isOpen) return null;
 
+  const exportableSubs = getExportableCalendarSubscriptions(subscriptions);
+
   const handleRequestNotif = async () => {
     const granted = await requestNotificationPermission();
     setHasNotifPermission(granted);
@@ -41,7 +44,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   };
 
   const handleDownloadIcs = () => {
-    downloadIcsFile(subscriptions);
+    downloadIcsFile(exportableSubs);
   };
 
   return (
@@ -82,16 +85,17 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
               </div>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              登録中のサブスクの次回更新日・金額・解約リンクを含んだカレンダーファイルを書き出します。iPhoneのカレンダー、Googleカレンダー、Outlookにまとめてインポートできます。各予定の3日前に通知アラームが設定されます。
+              契約中・無料体験中・解約予定のサブスクの次回更新日・金額・解約リンクを含んだカレンダーファイルを書き出します。iPhoneのカレンダー、Googleカレンダー、Outlookにまとめてインポートでき、各サブスクで設定した事前通知日数でアラームが設定されます。
             </p>
             <div className="pt-2">
               <button
                 type="button"
+                disabled={exportableSubs.length === 0}
                 onClick={handleDownloadIcs}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>.ics ファイルをダウンロード ({subscriptions.length}件)</span>
+                <span>.ics ファイルをダウンロード ({exportableSubs.length}件)</span>
               </button>
             </div>
           </div>

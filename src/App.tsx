@@ -33,7 +33,8 @@ export const App: React.FC = () => {
     if ('Notification' in window && Notification.permission === 'granted') {
       const urgent = loaded.filter((s) => {
         const d = getDaysUntilNextBilling(s.nextBillingDate);
-        return d >= 0 && d <= 3 && s.status !== 'canceled';
+        const notifyDays = Math.max(0, s.notifyDaysBefore ?? 3);
+        return d >= 0 && d <= notifyDays && s.status !== 'canceled' && s.status !== 'paused';
       });
 
       if (urgent.length > 0) {
