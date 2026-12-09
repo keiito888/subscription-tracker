@@ -29,14 +29,15 @@ export async function readCsvFileAsText(file: File): Promise<string> {
  * CSV文字列を行とカラムに分割 (クォート対応)
  */
 export function parseCsvRows(csvText: string): string[][] {
+  const normalizedText = csvText.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let currentRow: string[] = [];
   let currentField = '';
   let inQuotes = false;
 
-  for (let i = 0; i < csvText.length; i++) {
-    const char = csvText[i];
-    const nextChar = csvText[i + 1];
+  for (let i = 0; i < normalizedText.length; i++) {
+    const char = normalizedText[i];
+    const nextChar = normalizedText[i + 1];
 
     if (char === '"') {
       if (inQuotes && nextChar === '"') {
@@ -92,7 +93,7 @@ export function parseMoneyForwardCsv(csvText: string): MoneyForwardRecord[] {
     headerIndex = 0; // 見つからない場合は1行目
   }
 
-  const header = rows[headerIndex].map((h) => h.replace(/["\s]/g, ''));
+  const header = rows[headerIndex].map((h) => h.replace(/["\s\uFEFF]/g, ''));
   const isTargetIdx = header.findIndex((h) => h.includes('計算対象'));
   const dateIdx = header.findIndex((h) => h.includes('日付'));
   const contentIdx = header.findIndex((h) => h.includes('内容'));
@@ -158,13 +159,24 @@ export function cleanServiceName(rawName: string): string {
   return cleaned;
 }
 
+function getRecordUtcTimestamp(dateStr: string): number {
+  const parts = parseDateParts(dateStr);
+  if (!parts) return 0;
+  return Date.UTC(parts.year, parts.month - 1, parts.day);
+}
+
 /**
  * マネーフォワードMEのレコード群からサブスク候補を自動検出
  */
 export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): DetectedCandidate[] {
-  // 支出レコードのみ抽出 (振替は除外、金額が0以外)
+  // 負の金額が含まれる（通常のマネーフォワードME形式）場合は負の金額のみを支出として抽出し、返金・入金を除外する
+  const hasNegativeAmounts = records.some((r) => r.amount < 0);
   const expenseRecords = records.filter(
-    (r) => !r.isTransfer && r.amount !== 0 && (r.majorCategory !== '収入')
+    (r) =>
+      r.isTarget &&
+      !r.isTransfer &&
+      r.majorCategory !== '収入' &&
+      (hasNegativeAmounts ? r.amount < 0 : r.amount > 0)
   );
 
   // サービス名（クレンジング後）ごとにグループ化
@@ -172,32 +184,40 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
     string,
     {
       cleanName: string;
-      rawRecords: MoneyForwardRecord[];
-      amounts: number[];
-      dates: string[];
+      entries: {
+        record: MoneyForwardRecord;
+        absAmount: number;
+        timestamp: number;
+        normalizedDate: string;
+      }[];
       institutions: string[];
     }
   > = {};
 
   for (const r of expenseRecords) {
-    // 支出額は正の数で統一
     const absAmount = Math.abs(r.amount);
     const cleanName = cleanServiceName(r.content);
     const groupKey = cleanName.toLowerCase();
+    const parts = parseDateParts(r.date);
+    const normalizedDate = parts
+      ? formatLocalDate(new Date(parts.year, parts.month - 1, parts.day))
+      : r.date;
+    const timestamp = getRecordUtcTimestamp(r.date);
 
     if (!groups[groupKey]) {
       groups[groupKey] = {
         cleanName,
-        rawRecords: [],
-        amounts: [],
-        dates: [],
+        entries: [],
         institutions: [],
       };
     }
 
-    groups[groupKey].rawRecords.push(r);
-    groups[groupKey].amounts.push(absAmount);
-    groups[groupKey].dates.push(r.date);
+    groups[groupKey].entries.push({
+      record: r,
+      absAmount,
+      timestamp,
+      normalizedDate,
+    });
     if (r.institution && !groups[groupKey].institutions.includes(r.institution)) {
       groups[groupKey].institutions.push(r.institution);
     }
@@ -206,15 +226,21 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
   const candidates: DetectedCandidate[] = [];
 
   for (const [key, group] of Object.entries(groups)) {
-    const dates = group.dates.sort().reverse(); // 新しい順
-    const mostRecentDate = dates[0];
-    
-    // 最頻値または最新の金額
-    const latestAmount = group.amounts[group.amounts.length - 1];
-    
+    // レコード全体を日付の新しい順（降順）でソートして金額と日付の対応を維持する
+    const sortedEntries = [...group.entries].sort((a, b) => b.timestamp - a.timestamp);
+    const sortedDates = sortedEntries.map((e) => e.normalizedDate);
+    const sortedAmounts = sortedEntries.map((e) => e.absAmount);
+    const mostRecentEntry = sortedEntries[0];
+    const mostRecentDate = mostRecentEntry?.normalizedDate || '';
+    const latestAmount = mostRecentEntry?.absAmount ?? 0;
+
     // 既知サービスかチェック
     const matchedPreset = KNOWN_SERVICES.find((p) =>
-      p.keywords.some((kw) => key.includes(kw.toLowerCase()) || group.cleanName.toLowerCase().includes(kw.toLowerCase()))
+      p.keywords.some(
+        (kw) =>
+          key.includes(kw.toLowerCase()) ||
+          group.cleanName.toLowerCase().includes(kw.toLowerCase())
+      )
     );
 
     let cycle: BillingCycle = matchedPreset?.defaultCycle || 'monthly';
@@ -227,17 +253,23 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
     }
 
     // 出現回数による判定
-    if (group.rawRecords.length >= 2) {
+    if (sortedEntries.length >= 2) {
       similarityScore += 25;
-      
-      // 日付間隔を検証
-      if (dates.length >= 2) {
-        const d1 = new Date(dates[0]).getTime();
-        const d2 = new Date(dates[1]).getTime();
-        const diffDays = Math.abs(Math.round((d1 - d2) / (1000 * 60 * 60 * 24)));
 
-        if (diffDays >= 25 && diffDays <= 35) {
+      // 日付間隔を検証
+      if (sortedEntries[0].timestamp > 0 && sortedEntries[1].timestamp > 0) {
+        const diffDays = Math.abs(
+          Math.round((sortedEntries[0].timestamp - sortedEntries[1].timestamp) / (1000 * 60 * 60 * 24))
+        );
+
+        if (diffDays >= 6 && diffDays <= 8) {
+          cycle = 'weekly';
+          similarityScore += 25;
+        } else if (diffDays >= 25 && diffDays <= 35) {
           cycle = 'monthly';
+          similarityScore += 30;
+        } else if (diffDays >= 80 && diffDays <= 105) {
+          cycle = 'quarterly';
           similarityScore += 30;
         } else if (diffDays >= 340 && diffDays <= 390) {
           cycle = 'yearly';
@@ -246,14 +278,14 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
       }
 
       // 金額の一致チェック
-      const allSameAmount = group.amounts.every((a) => a === latestAmount);
+      const allSameAmount = sortedAmounts.every((a) => a === latestAmount);
       if (allSameAmount) {
         similarityScore += 20;
       }
     }
 
     // 大項目・中項目からのカテゴリ推測
-    const sampleRecord = group.rawRecords[0];
+    const sampleRecord = mostRecentEntry?.record;
     if (suggestedCategory === 'other' && sampleRecord) {
       const catText = `${sampleRecord.majorCategory} ${sampleRecord.minorCategory}`;
       if (catText.includes('通信') || catText.includes('インターネット') || catText.includes('携帯')) {
@@ -267,8 +299,12 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
       }
     }
 
-    // サブスク候補基準：既知サービス または スコア50以上 または 2回以上かつ同額
-    if (matchedPreset || similarityScore >= 45 || (group.rawRecords.length >= 2 && group.amounts[0] === group.amounts[1])) {
+    // サブスク候補基準：既知サービス または スコア45以上 または 2回以上かつ直近2回同額
+    if (
+      matchedPreset ||
+      similarityScore >= 45 ||
+      (sortedEntries.length >= 2 && sortedAmounts[0] === sortedAmounts[1])
+    ) {
       // 次回請求予定日を推定 (最新の日付 + 1周期、過去日の場合は今日以降まで繰り越し)
       let nextEstimatedDate = '';
       if (mostRecentDate) {
@@ -292,8 +328,8 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
         cleanName: group.cleanName,
         amount: latestAmount,
         cycle,
-        occurrences: group.rawRecords.length,
-        dates: group.dates,
+        occurrences: sortedEntries.length,
+        dates: sortedDates,
         institution: group.institutions.join(', ') || 'クレカ決済',
         suggestedCategory,
         nextEstimatedDate: nextEstimatedDate || formatLocalDate(new Date()),

@@ -38,8 +38,23 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
   const [fileName, setFileName] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
 
   if (!isOpen) return null;
+
+  const resetState = () => {
+    setCandidates([]);
+    setSelectedIds(new Set());
+    setTotalRecordsParsed(0);
+    setFileName('');
+    setErrorMsg('');
+    setIsDragging(false);
+  };
+
+  const handleClose = () => {
+    resetState();
+    onClose();
+  };
 
   // CSVテキストをパースして候補検出
   const processCsvText = (csvText: string, name: string) => {
@@ -79,10 +94,17 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
     }
   };
 
-  // ファイル選択ハンドラ
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // ファイル読み込み共通ハンドラ
+  const loadCsvFile = async (file: File) => {
+    const isCsv =
+      file.name.toLowerCase().endsWith('.csv') ||
+      file.type === 'text/csv' ||
+      file.type === 'application/vnd.ms-excel' ||
+      file.type === '';
+    if (!isCsv) {
+      setErrorMsg('CSVファイル (.csv) を選択またはドロップしてください。');
+      return;
+    }
 
     try {
       const text = await readCsvFileAsText(file);
@@ -91,6 +113,36 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
       console.error(err);
       setErrorMsg('ファイルの読み込みに失敗しました。');
     }
+  };
+
+  // ファイル選択ハンドラ
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await loadCsvFile(file);
+  };
+
+  // ドラッグ＆ドロップハンドラ
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await loadCsvFile(file);
   };
 
   // デモ用サンプルCSV読み込み
@@ -153,7 +205,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
       });
 
     onImport(toImport);
-    onClose();
+    handleClose();
   };
 
   return (
@@ -175,7 +227,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -195,12 +247,23 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           </div>
 
           {/* ドロップ & 選択ゾーン */}
-          <div className="border-2 border-dashed border-slate-200 hover:border-orange-400 rounded-2xl p-6 text-center transition-all bg-slate-50/50 flex flex-col items-center justify-center gap-2">
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all flex flex-col items-center justify-center gap-2 ${
+              isDragging
+                ? 'border-orange-500 bg-orange-50/70'
+                : 'border-slate-200 hover:border-orange-400 bg-slate-50/50'
+            }`}
+          >
             <div className="w-12 h-12 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
               <Upload className="w-6 h-6" />
             </div>
             <div className="text-sm font-bold text-slate-800">
-              マネーフォワード ME のCSVファイルをここに選択
+              {isDragging
+                ? 'ここにCSVファイルをドロップしてください'
+                : 'マネーフォワード ME のCSVファイルをドラッグ＆ドロップ、または選択'}
             </div>
             <p className="text-xs text-slate-500 max-w-sm">
               ファイルはすべてブラウザ内（ローカル）でのみ解析され、外部サーバーへ送信されることは一切ありません。
@@ -339,7 +402,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
               >
                 キャンセル
