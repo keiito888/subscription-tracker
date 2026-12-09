@@ -4,7 +4,9 @@ import {
   getYearlyEquivalentJpy,
   formatCurrency,
   getDaysUntilNextBilling,
-  assessWasteRisk,
+  isActiveSubscription,
+  isUpcomingSubscription,
+  isWasteCandidate,
 } from '../utils/calculations';
 import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
 import {
@@ -28,9 +30,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectSubscription,
 }) => {
   // アクティブなサブスクのみ集計
-  const activeSubs = subscriptions.filter(
-    (s) => s.status === 'active' || s.status === 'trial' || s.status === 'canceling'
-  );
+  const activeSubs = subscriptions.filter(isActiveSubscription);
 
   const hasForeignCurrency = activeSubs.some((s) => s.currency !== 'JPY');
   const totalMonthly = activeSubs.reduce((acc, s) => acc + getMonthlyEquivalentJpy(s), 0);
@@ -38,17 +38,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // 7日以内の更新予定
   const upcomingSubs = activeSubs
+    .filter((s) => isUpcomingSubscription(s, 7))
     .map((s) => ({ sub: s, daysLeft: getDaysUntilNextBilling(s.nextBillingDate) }))
-    .filter((item) => item.daysLeft >= 0 && item.daysLeft <= 7)
     .sort((a, b) => a.daysLeft - b.daysLeft);
 
   // 無駄サブスク（断捨離候補）の集計
-  const wasteItems = activeSubs
-    .map((s) => ({ sub: s, assessment: assessWasteRisk(s) }))
-    .filter((item) => item.assessment.isWaste);
+  const wasteItems = activeSubs.filter((s) => isWasteCandidate(s));
 
   const wasteYearlySavings = wasteItems.reduce(
-    (acc, item) => acc + getYearlyEquivalentJpy(item.sub),
+    (acc, sub) => acc + getYearlyEquivalentJpy(sub),
     0
   );
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Subscription } from './types/subscription';
 import { loadSubscriptions, saveSubscriptions } from './utils/storage';
-import { assessWasteRisk, getDaysUntilNextBilling } from './utils/calculations';
+import { isUpcomingSubscription, isWasteCandidate } from './utils/calculations';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { SubscriptionList } from './components/SubscriptionList';
@@ -31,11 +31,9 @@ export const App: React.FC = () => {
 
     // 更新間近通知チェック
     if ('Notification' in window && Notification.permission === 'granted') {
-      const urgent = loaded.filter((s) => {
-        const d = getDaysUntilNextBilling(s.nextBillingDate);
-        const notifyDays = Math.max(0, s.notifyDaysBefore ?? 3);
-        return d >= 0 && d <= notifyDays && s.status !== 'canceled' && s.status !== 'paused';
-      });
+      const urgent = loaded.filter((s) =>
+        isUpcomingSubscription(s, Math.max(0, s.notifyDaysBefore ?? 3))
+      );
 
       if (urgent.length > 0) {
         new Notification('【SubTrack】更新間近のサブスクがあります', {
@@ -103,9 +101,7 @@ export const App: React.FC = () => {
   };
 
   // 無駄サブスク（断捨離推奨）件数
-  const wasteCount = subscriptions.filter(
-    (s) => s.status !== 'canceled' && assessWasteRisk(s).isWaste
-  ).length;
+  const wasteCount = subscriptions.filter((s) => isWasteCandidate(s)).length;
 
   if (!isLoaded) {
     return (

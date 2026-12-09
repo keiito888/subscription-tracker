@@ -4,7 +4,9 @@ import { SubscriptionCard } from './SubscriptionCard';
 import {
   getMonthlyEquivalentJpy,
   getDaysUntilNextBilling,
-  assessWasteRisk,
+  isActiveSubscription,
+  isUpcomingSubscription,
+  isWasteCandidate,
 } from '../utils/calculations';
 import { CATEGORIES } from '../utils/constants';
 import { Search, Plus, Sparkles, AlertCircle } from 'lucide-react';
@@ -40,14 +42,13 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
     let active = 0;
 
     for (const s of subscriptions) {
-      if (s.status === 'active' || s.status === 'trial') {
+      if (isActiveSubscription(s)) {
         active++;
       }
-      const days = getDaysUntilNextBilling(s.nextBillingDate);
-      if (days >= 0 && days <= 7 && s.status !== 'canceled') {
+      if (isUpcomingSubscription(s, 7)) {
         upcoming++;
       }
-      if (assessWasteRisk(s).isWaste) {
+      if (isWasteCandidate(s)) {
         waste++;
       }
       if (s.status === 'trial') {
@@ -72,14 +73,13 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
 
         // タブフィルター
         if (activeTab === 'upcoming') {
-          const days = getDaysUntilNextBilling(sub.nextBillingDate);
-          if (days < 0 || days > 7 || sub.status === 'canceled') return false;
+          if (!isUpcomingSubscription(sub, 7)) return false;
         } else if (activeTab === 'waste') {
-          if (!assessWasteRisk(sub).isWaste) return false;
+          if (!isWasteCandidate(sub)) return false;
         } else if (activeTab === 'trial') {
           if (sub.status !== 'trial') return false;
         } else if (activeTab === 'active') {
-          if (sub.status === 'canceled' || sub.status === 'paused') return false;
+          if (!isActiveSubscription(sub)) return false;
         }
 
         // カテゴリフィルター
@@ -152,6 +152,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="date_asc">更新が近い順</option>
+                <option value="date_desc">更新が遠い順</option>
                 <option value="price_desc">月額が高い順</option>
                 <option value="price_asc">月額が安い順</option>
                 <option value="satisfaction_asc">満足度が低い順</option>

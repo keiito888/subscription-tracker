@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type {
   Subscription,
   Category,
@@ -44,6 +44,21 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   // 入力サジェスト候補
   const [suggestions, setSuggestions] = useState<KnownServicePreset[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const suggestContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showSuggestions) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        suggestContainerRef.current &&
+        !suggestContainerRef.current.contains(event.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showSuggestions]);
 
   useEffect(() => {
     if (subscriptionToEdit) {
@@ -166,7 +181,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         {/* フォーム */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* サービス名 (サジェスト付き) */}
-          <div className="relative">
+          <div className="relative" ref={suggestContainerRef}>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               サービス名 <span className="text-rose-500">*</span>
             </label>
@@ -176,7 +191,13 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               placeholder="例: Netflix, Spotify, ChatGPT Plus..."
               value={name}
               onChange={handleNameChange}
-              onFocus={() => name.length >= 1 && setShowSuggestions(true)}
+              onFocus={() => name.trim().length >= 1 && suggestions.length > 0 && setShowSuggestions(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && showSuggestions) {
+                  e.stopPropagation();
+                  setShowSuggestions(false);
+                }
+              }}
               className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
 

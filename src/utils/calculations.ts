@@ -253,6 +253,37 @@ export function assessWasteRisk(
 }
 
 /**
+ * 課金対象（契約中・無料体験中・解約予定）かどうかを判定
+ */
+export function isActiveSubscription(sub: Pick<Subscription, 'status'>): boolean {
+  return sub.status === 'active' || sub.status === 'trial' || sub.status === 'canceling';
+}
+
+/**
+ * 指定日数以内に次回更新が迫っているか判定
+ */
+export function isUpcomingSubscription(
+  sub: Pick<Subscription, 'status' | 'nextBillingDate'>,
+  windowDays = 7,
+  referenceDate?: Date
+): boolean {
+  if (!isActiveSubscription(sub)) return false;
+  const daysLeft = getDaysUntilNextBilling(sub.nextBillingDate, referenceDate);
+  return daysLeft >= 0 && daysLeft <= windowDays;
+}
+
+/**
+ * 断捨離診断の対象（無駄リスクあり または 解約予定）かどうかを判定
+ */
+export function isWasteCandidate(
+  sub: Subscription,
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): boolean {
+  if (!isActiveSubscription(sub)) return false;
+  return sub.status === 'canceling' || assessWasteRisk(sub, rates).isWaste;
+}
+
+/**
  * 通貨フォーマット (JPY, USD, EUR)
  */
 export function formatCurrency(amount: number, currency: Currency = 'JPY'): string {

@@ -8,6 +8,7 @@ import {
   getYearlyEquivalentJpy,
   formatCurrency,
   getDaysUntilNextBilling,
+  isWasteCandidate,
 } from '../utils/calculations';
 import confetti from 'canvas-confetti';
 import {
@@ -37,7 +38,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 
   // 断捨離候補アイテム抽出
   const wasteList = subscriptions
-    .filter((s) => s.status !== 'canceled')
+    .filter((s) => isWasteCandidate(s))
     .map((s) => ({
       sub: s,
       assessment: assessWasteRisk(s),
@@ -47,7 +48,6 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
       yearlyJpy: getYearlyEquivalentJpy(s),
       daysLeft: getDaysUntilNextBilling(s.nextBillingDate),
     }))
-    .filter((item) => item.assessment.isWaste || item.sub.status === 'canceling')
     .sort((a, b) => b.assessment.score - a.assessment.score);
 
   // 節約可能総額 (JPY換算ベース)
