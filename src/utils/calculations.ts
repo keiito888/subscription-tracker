@@ -70,47 +70,116 @@ export function getYearlyEquivalentJpy(
 }
 
 /**
- * 次回更新日までの残り日数を取得 (今日 = 0, 明日 = 1)
+ * ローカルタイム基準で Date を YYYY-MM-DD 形式にフォーマット
  */
-export function getDaysUntilNextBilling(nextDateStr: string): number {
-  if (!nextDateStr) return 9999;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const [y, m, d] = nextDateStr.split('-').map(Number);
-  const target = new Date(y, m - 1, d);
-  target.setHours(0, 0, 0, 0);
-
-  const diffTime = target.getTime() - today.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+export function formatLocalDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**
- * 次回更新日を進める
+ * YYYY-MM-DD または YYYY/M/D 形式の日付文字列を安全にパース
+ */
+export function parseDateParts(dateStr: string): { year: number; month: number; day: number } | null {
+  if (!dateStr) return null;
+  const match = dateStr.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return { year, month, day };
+}
+
+/**
+ * 月末日をクランプしながら月数を加算 (例: 1/31 + 1ヶ月 -> 2/28)
+ */
+export function addMonthsClamped(date: Date, months: number): Date {
+  const targetYear = date.getFullYear();
+  const targetMonthIndex = date.getMonth() + months;
+  const originalDay = date.getDate();
+
+  // 対象月の末日を取得
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonthIndex + 1, 0).getDate();
+  const clampedDay = Math.min(originalDay, lastDayOfTargetMonth);
+
+  return new Date(targetYear, targetMonthIndex, clampedDay);
+}
+
+/**
+ * YYYY-MM-DD に指定日数を加算した日付文字列を返す
+ */
+export function addDaysToDateStr(dateStr: string, days: number): string {
+  const parts = parseDateParts(dateStr);
+  if (!parts) return dateStr;
+  const date = new Date(parts.year, parts.month - 1, parts.day + days);
+  return formatLocalDate(date);
+}
+
+/**
+ * 次回更新日までの残り日数を取得 (今日 = 0, 明日 = 1, 昨日 = -1)
+ * UTC 00:00 同士の差分で算出し DST の影響を防ぐ
+ */
+export function getDaysUntilNextBilling(
+  nextDateStr: string,
+  referenceDate: Date = new Date()
+): number {
+  const parts = parseDateParts(nextDateStr);
+  if (!parts) return 9999;
+
+  const todayUtc = Date.UTC(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+  const targetUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
+
+  return Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * 次回更新日を1周期分進める (月末ロールオーバー防止付き)
  */
 export function advanceBillingDate(dateStr: string, cycle: BillingCycle): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
+  const parts = parseDateParts(dateStr);
+  if (!parts) return dateStr;
+
+  const base = new Date(parts.year, parts.month - 1, parts.day);
+  let next: Date;
 
   switch (cycle) {
     case 'monthly':
-      date.setMonth(date.getMonth() + 1);
+      next = addMonthsClamped(base, 1);
       break;
     case 'yearly':
-      date.setFullYear(date.getFullYear() + 1);
+      next = addMonthsClamped(base, 12);
       break;
     case 'quarterly':
-      date.setMonth(date.getMonth() + 3);
+      next = addMonthsClamped(base, 3);
       break;
     case 'weekly':
-      date.setDate(date.getDate() + 7);
+      next = new Date(parts.year, parts.month - 1, parts.day + 7);
+      break;
+    default:
+      next = addMonthsClamped(base, 1);
       break;
   }
 
-  const newY = date.getFullYear();
-  const newM = String(date.getMonth() + 1).padStart(2, '0');
-  const newD = String(date.getDate()).padStart(2, '0');
-  return `${newY}-${newM}-${newD}`;
+  return formatLocalDate(next);
 }
 
 /**

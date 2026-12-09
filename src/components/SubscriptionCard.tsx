@@ -55,7 +55,10 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
       className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-xs hover:shadow-md ${
         wasteRisk.isWaste
           ? 'border-rose-300 ring-1 ring-rose-200'
-          : daysLeft <= 3 && subscription.status !== 'canceled'
+          : daysLeft >= 0 &&
+            daysLeft <= 3 &&
+            subscription.status !== 'canceled' &&
+            subscription.status !== 'paused'
           ? 'border-amber-300 ring-1 ring-amber-200'
           : 'border-slate-200/90 hover:border-slate-300'
       }`}

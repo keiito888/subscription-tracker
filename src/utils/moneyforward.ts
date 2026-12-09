@@ -1,5 +1,6 @@
 import type { MoneyForwardRecord, DetectedCandidate, Category, BillingCycle } from '../types/subscription';
 import { KNOWN_SERVICES } from './constants';
+import { advanceBillingDate, formatLocalDate, parseDateParts } from './calculations';
 
 /**
  * ファイルのエンコーディング (UTF-8 または Shift_JIS) を自動判定してテキストに変換
@@ -268,32 +269,21 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
 
     // サブスク候補基準：既知サービス または スコア50以上 または 2回以上かつ同額
     if (matchedPreset || similarityScore >= 45 || (group.rawRecords.length >= 2 && group.amounts[0] === group.amounts[1])) {
-      // 次回請求予定日を推定 (最新の日付 + 1ヶ月 or 1年)
+      // 次回請求予定日を推定 (最新の日付 + 1周期、過去日の場合は今日以降まで繰り越し)
       let nextEstimatedDate = '';
       if (mostRecentDate) {
-        const [y, m, d] = mostRecentDate.split(/[-/]/).map(Number);
-        const next = new Date(y, (m || 1) - 1, d || 1);
-        if (cycle === 'monthly') {
-          next.setMonth(next.getMonth() + 1);
-        } else if (cycle === 'yearly') {
-          next.setFullYear(next.getFullYear() + 1);
-        }
-        
-        // もし過去日になっていたら現在以降まで繰り越し
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
-        while (next < now) {
-          if (cycle === 'monthly') {
-            next.setMonth(next.getMonth() + 1);
-          } else {
-            next.setFullYear(next.getFullYear() + 1);
+        const parts = parseDateParts(mostRecentDate);
+        if (parts) {
+          const baseDateStr = formatLocalDate(new Date(parts.year, parts.month - 1, parts.day));
+          const todayStr = formatLocalDate(new Date());
+          let candidateDate = advanceBillingDate(baseDateStr, cycle);
+          let guard = 0;
+          while (candidateDate < todayStr && guard < 120) {
+            candidateDate = advanceBillingDate(candidateDate, cycle);
+            guard++;
           }
+          nextEstimatedDate = candidateDate;
         }
-
-        const ny = next.getFullYear();
-        const nm = String(next.getMonth() + 1).padStart(2, '0');
-        const nd = String(next.getDate()).padStart(2, '0');
-        nextEstimatedDate = `${ny}-${nm}-${nd}`;
       }
 
       candidates.push({
@@ -306,7 +296,7 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
         dates: group.dates,
         institution: group.institutions.join(', ') || 'クレカ決済',
         suggestedCategory,
-        nextEstimatedDate: nextEstimatedDate || new Date().toISOString().split('T')[0],
+        nextEstimatedDate: nextEstimatedDate || formatLocalDate(new Date()),
         similarityScore: Math.min(similarityScore, 100),
       });
     }

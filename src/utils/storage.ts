@@ -1,4 +1,5 @@
 import type { Subscription } from '../types/subscription';
+import { formatLocalDate } from './calculations';
 
 const STORAGE_KEY = 'subtrack_subscriptions_v1';
 
@@ -196,7 +197,7 @@ export function exportSubscriptionsAsJson(subscriptions: Subscription[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `subtrack-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.download = `subtrack-backup-${formatLocalDate(new Date())}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -229,7 +230,7 @@ export function exportSubscriptionsAsCsv(subscriptions: Subscription[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `subtrack-export-${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = `subtrack-export-${formatLocalDate(new Date())}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

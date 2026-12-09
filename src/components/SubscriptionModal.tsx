@@ -10,6 +10,7 @@ import type {
 } from '../types/subscription';
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS, KNOWN_SERVICES } from '../utils/constants';
 import type { KnownServicePreset } from '../utils/constants';
+import { addMonthsClamped, formatLocalDate } from '../utils/calculations';
 import { X, Sparkles, Star } from 'lucide-react';
 
 interface SubscriptionModalProps {
@@ -61,10 +62,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       setMemo(subscriptionToEdit.memo || '');
       setNotifyDaysBefore(subscriptionToEdit.notifyDaysBefore || 3);
     } else {
-      // 新規デフォルト
-      const nextMonth = new Date();
-      nextMonth.setMonth(nextMonth.getMonth() + 1);
-      const defaultDate = nextMonth.toISOString().split('T')[0];
+      // 新規デフォルト (1ヶ月後・ローカルタイム基準)
+      const defaultDate = formatLocalDate(addMonthsClamped(new Date(), 1));
 
       setName('');
       setPrice(1000);
@@ -127,7 +126,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       cycle,
       category,
       status,
-      nextBillingDate: nextBillingDate || new Date().toISOString().split('T')[0],
+      nextBillingDate: nextBillingDate || formatLocalDate(new Date()),
       paymentMethod: paymentMethod.trim() || '未指定',
       cancelUrl: cancelUrl.trim() || undefined,
       cancelProcedureNote: cancelProcedureNote.trim() || undefined,

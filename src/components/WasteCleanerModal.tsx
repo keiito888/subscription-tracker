@@ -192,8 +192,22 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       <span>次回更新: {sub.nextBillingDate}</span>
-                      <span className="font-bold text-slate-800">
-                        ({daysLeft === 0 ? '本日！' : `あと${daysLeft}日`})
+                      <span
+                        className={`font-bold ${
+                          daysLeft < 0
+                            ? 'text-slate-600'
+                            : daysLeft === 0
+                            ? 'text-rose-600'
+                            : 'text-slate-800'
+                        }`}
+                      >
+                        (
+                        {daysLeft < 0
+                          ? `${Math.abs(daysLeft)}日超過`
+                          : daysLeft === 0
+                          ? '本日！'
+                          : `あと${daysLeft}日`}
+                        )
                       </span>
                     </div>
 
