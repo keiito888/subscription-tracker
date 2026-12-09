@@ -13,6 +13,7 @@ import type { KnownServicePreset } from '../utils/constants';
 import { addMonthsClamped, formatLocalDate } from '../utils/calculations';
 import { getSafeHttpUrl } from '../utils/storage';
 import { X, Sparkles, Star } from 'lucide-react';
+import { Modal } from './Modal';
 
 interface SubscriptionModalProps {
   isOpen: boolean;
@@ -72,8 +73,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showSuggestions]);
-
-  if (!isOpen) return null;
 
   // サービス名入力時のオートサジェスト
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,313 +144,352 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
-        {/* モーダルヘッダー */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              {subscriptionToEdit ? 'サブスクの編集' : '新しいサブスクを追加'}
-            </h3>
-            <p className="text-xs text-slate-500">
-              サービス名を入力すると、解約リンクや料金が自動補完されます
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy="sub-modal-title"
+      maxWidthClass="max-w-2xl"
+    >
+      {/* モーダルヘッダー */}
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div>
+          <h3 id="sub-modal-title" className="text-lg font-bold text-slate-900">
+            {subscriptionToEdit ? 'サブスクの編集' : '新しいサブスクを追加'}
+          </h3>
+          <p className="text-xs text-slate-500">
+            サービス名を入力すると、解約リンクや料金が自動補完されます
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="閉じる"
+          className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* フォーム */}
+      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        {/* サービス名 (サジェスト付き) */}
+        <div className="relative" ref={suggestContainerRef}>
+          <label htmlFor="sub-name" className="block text-xs font-bold text-slate-700 mb-1">
+            サービス名 <span className="text-rose-500">*</span>
+          </label>
+          <input
+            id="sub-name"
+            type="text"
+            required
+            placeholder="例: Netflix, Spotify, ChatGPT Plus..."
+            value={name}
+            onChange={handleNameChange}
+            onFocus={() => name.trim().length >= 1 && suggestions.length > 0 && setShowSuggestions(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && showSuggestions) {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowSuggestions(false);
+              }
+            }}
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+          />
+
+          {/* サジェストドロップダウン */}
+          {showSuggestions && suggestions.length > 0 && (
+            <div className="absolute z-10 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+              <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-emerald-600" />
+                <span>自動補完プリセット (選択すると設定を自動反映)</span>
+              </div>
+              {suggestions.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => handleSelectPreset(p)}
+                  className="w-full text-left px-3.5 py-2 text-xs hover:bg-emerald-50/50 flex items-center justify-between"
+                >
+                  <div>
+                    <span className="font-bold text-slate-800">{p.name}</span>
+                    <span className="text-[11px] text-slate-400 ml-2">
+                      {CATEGORIES[p.category]?.name}
+                    </span>
+                  </div>
+                  {p.defaultPrice && (
+                    <span className="text-xs font-semibold text-emerald-700">
+                      ¥{p.defaultPrice.toLocaleString()} / {CYCLE_LABELS[p.defaultCycle || 'monthly'].short}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* フォーム */}
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* サービス名 (サジェスト付き) */}
-          <div className="relative" ref={suggestContainerRef}>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              サービス名 <span className="text-rose-500">*</span>
+        {/* 金額・通貨・周期 */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="sub-price" className="block text-xs font-bold text-slate-700 mb-1">
+              金額 <span className="text-rose-500">*</span>
             </label>
             <input
-              type="text"
+              id="sub-price"
+              type="number"
               required
-              placeholder="例: Netflix, Spotify, ChatGPT Plus..."
-              value={name}
-              onChange={handleNameChange}
-              onFocus={() => name.trim().length >= 1 && suggestions.length > 0 && setShowSuggestions(true)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape' && showSuggestions) {
-                  e.stopPropagation();
-                  setShowSuggestions(false);
-                }
-              }}
-              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              min="0"
+              step="any"
+              value={price}
+              onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
-
-            {/* サジェストドロップダウン */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute z-10 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
-                <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-semibold text-slate-500 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-emerald-600" />
-                  <span>自動補完プリセット (選択すると設定を自動反映)</span>
-                </div>
-                {suggestions.map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    onClick={() => handleSelectPreset(p)}
-                    className="w-full text-left px-3.5 py-2 text-xs hover:bg-emerald-50/50 flex items-center justify-between"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-800">{p.name}</span>
-                      <span className="text-[11px] text-slate-400 ml-2">
-                        {CATEGORIES[p.category]?.name}
-                      </span>
-                    </div>
-                    {p.defaultPrice && (
-                      <span className="text-xs font-semibold text-emerald-700">
-                        ¥{p.defaultPrice.toLocaleString()} / {CYCLE_LABELS[p.defaultCycle || 'monthly'].short}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* 金額・通貨・周期 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                金額 <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                step="any"
-                value={price}
-                onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">通貨</label>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as Currency)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              >
-                <option value="JPY">JPY (円)</option>
-                <option value="USD">USD (米ドル)</option>
-                <option value="EUR">EUR (ユーロ)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">請求周期</label>
-              <select
-                value={cycle}
-                onChange={(e) => setCycle(e.target.value as BillingCycle)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              >
-                {Object.entries(CYCLE_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* カテゴリ & ステータス */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as Category)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              >
-                {Object.values(CATEGORIES).map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">ステータス</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as SubscriptionStatus)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              >
-                {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* 次回請求日・事前通知日数・決済方法 */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">次回請求日 (更新日)</label>
-              <input
-                type="date"
-                required
-                value={nextBillingDate}
-                onChange={(e) => setNextBillingDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">事前通知 (何日前)</label>
-              <input
-                type="number"
-                min="0"
-                max="30"
-                step="1"
-                value={notifyDaysBefore}
-                onChange={(e) => {
-                  const val = Math.max(0, Math.min(30, Math.floor(Number(e.target.value) || 0)));
-                  setNotifyDaysBefore(val);
-                }}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">決済方法</label>
-              <input
-                type="text"
-                placeholder="例: 楽天カード, 三井住友カード, PayPay..."
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-          </div>
-
-          {/* 満足度 & 利用頻度 (断捨離診断の最重要指標) */}
-          <div className="p-3.5 bg-amber-50/50 rounded-2xl border border-amber-200/80 space-y-3">
-            <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>満足度 &amp; 利用頻度 (無駄サブスク断捨離判定用)</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* 星評価 */}
-              <div>
-                <span className="block text-xs text-slate-600 mb-1">現在の満足度</span>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setSatisfaction(star as SatisfactionLevel)}
-                        className="p-1 hover:scale-110 transition-transform"
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            star <= satisfaction
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-slate-300'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-xs font-bold text-slate-700">★{satisfaction}</span>
-                </div>
-              </div>
-
-              {/* 利用頻度 */}
-              <div>
-                <span className="block text-xs text-slate-600 mb-1">利用頻度</span>
-                <select
-                  value={usageFrequency}
-                  onChange={(e) => setUsageFrequency(e.target.value as UsageFrequency)}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none"
-                >
-                  {Object.entries(FREQUENCY_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* 解約URL & 手順メモ */}
-          <div className="space-y-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                解約ページURL (次回請求前の解約直通リンク)
-              </label>
-              <input
-                type="url"
-                pattern="https?://.*"
-                title="http:// または https:// で始まるURLを入力してください"
-                placeholder="https://..."
-                value={cancelUrl}
-                onChange={(e) => setCancelUrl(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                解約手順・注意点メモ
-              </label>
-              <input
-                type="text"
-                placeholder="例: アプリ内ではなくWebブラウザから解約が必要、毎月10日締切など"
-                value={cancelProcedureNote}
-                onChange={(e) => setCancelProcedureNote(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              />
-            </div>
-          </div>
-
-          {/* メモ */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">メモ</label>
-            <textarea
-              rows={2}
-              placeholder="契約プラン名や解約検討理由など..."
-              value={memo}
-              onChange={(e) => setMemo(e.target.value)}
+            <label htmlFor="sub-currency" className="block text-xs font-bold text-slate-700 mb-1">
+              通貨
+            </label>
+            <select
+              id="sub-currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as Currency)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="JPY">JPY (円)</option>
+              <option value="USD">USD (米ドル)</option>
+              <option value="EUR">EUR (ユーロ)</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="sub-cycle" className="block text-xs font-bold text-slate-700 mb-1">
+              請求周期
+            </label>
+            <select
+              id="sub-cycle"
+              value={cycle}
+              onChange={(e) => setCycle(e.target.value as BillingCycle)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              {Object.entries(CYCLE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* カテゴリ & ステータス */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="sub-category" className="block text-xs font-bold text-slate-700 mb-1">
+              カテゴリ
+            </label>
+            <select
+              id="sub-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as Category)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              {Object.values(CATEGORIES).map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="sub-status" className="block text-xs font-bold text-slate-700 mb-1">
+              ステータス
+            </label>
+            <select
+              id="sub-status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as SubscriptionStatus)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* 次回請求日・事前通知日数・決済方法 */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="sub-next-billing" className="block text-xs font-bold text-slate-700 mb-1">
+              次回請求日 (更新日)
+            </label>
+            <input
+              id="sub-next-billing"
+              type="date"
+              required
+              value={nextBillingDate}
+              onChange={(e) => setNextBillingDate(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="sub-notify-days" className="block text-xs font-bold text-slate-700 mb-1">
+              事前通知 (何日前)
+            </label>
+            <input
+              id="sub-notify-days"
+              type="number"
+              min="0"
+              max="30"
+              step="1"
+              value={notifyDaysBefore}
+              onChange={(e) => {
+                const val = Math.max(0, Math.min(30, Math.floor(Number(e.target.value) || 0)));
+                setNotifyDaysBefore(val);
+              }}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="sub-payment-method" className="block text-xs font-bold text-slate-700 mb-1">
+              決済方法
+            </label>
+            <input
+              id="sub-payment-method"
+              type="text"
+              placeholder="例: 楽天カード, 三井住友カード, PayPay..."
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+        </div>
+
+        {/* 満足度 & 利用頻度 (断捨離診断の最重要指標) */}
+        <div className="p-3.5 bg-amber-50/50 rounded-2xl border border-amber-200/80 space-y-3">
+          <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            <span>満足度 &amp; 利用頻度 (無駄サブスク断捨離判定用)</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 星評価 */}
+            <div>
+              <span className="block text-xs text-slate-600 mb-1">現在の満足度</span>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1" role="group" aria-label="満足度">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setSatisfaction(star as SatisfactionLevel)}
+                      aria-label={`満足度 ${star}`}
+                      aria-pressed={satisfaction === star}
+                      className="p-1 hover:scale-110 transition-transform"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          star <= satisfaction
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-slate-700">★{satisfaction}</span>
+              </div>
+            </div>
+
+            {/* 利用頻度 */}
+            <div>
+              <label htmlFor="sub-usage-frequency" className="block text-xs text-slate-600 mb-1">
+                利用頻度
+              </label>
+              <select
+                id="sub-usage-frequency"
+                value={usageFrequency}
+                onChange={(e) => setUsageFrequency(e.target.value as UsageFrequency)}
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none"
+              >
+                {Object.entries(FREQUENCY_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* 解約URL & 手順メモ */}
+        <div className="space-y-2">
+          <div>
+            <label htmlFor="sub-cancel-url" className="block text-xs font-bold text-slate-700 mb-1">
+              解約ページURL (次回請求前の解約直通リンク)
+            </label>
+            <input
+              id="sub-cancel-url"
+              type="url"
+              pattern="https?://.*"
+              title="http:// または https:// で始まるURLを入力してください"
+              placeholder="https://..."
+              value={cancelUrl}
+              onChange={(e) => setCancelUrl(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="sub-cancel-note" className="block text-xs font-bold text-slate-700 mb-1">
+              解約手順・注意点メモ
+            </label>
+            <input
+              id="sub-cancel-note"
+              type="text"
+              placeholder="例: アプリ内ではなくWebブラウザから解約が必要、毎月10日締切など"
+              value={cancelProcedureNote}
+              onChange={(e) => setCancelProcedureNote(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
+        </div>
 
-          {/* フッターボタン */}
-          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-            >
-              キャンセル
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm shadow-emerald-200 transition-all hover:scale-105"
-            >
-              {subscriptionToEdit ? '変更を保存' : '登録する'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {/* メモ */}
+        <div>
+          <label htmlFor="sub-memo" className="block text-xs font-bold text-slate-700 mb-1">
+            メモ
+          </label>
+          <textarea
+            id="sub-memo"
+            rows={2}
+            placeholder="契約プラン名や解約検討理由など..."
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+
+        {/* フッターボタン */}
+        <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+          >
+            キャンセル
+          </button>
+          <button
+            type="submit"
+            className="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm shadow-emerald-200 transition-all hover:scale-105"
+          >
+            {subscriptionToEdit ? '変更を保存' : '登録する'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 };

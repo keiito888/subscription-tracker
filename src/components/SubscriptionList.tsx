@@ -119,6 +119,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="サブスク名、決済方法、メモで検索"
               placeholder="サブスク名、決済方法、メモで検索..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -131,6 +132,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             {/* カテゴリセレクト */}
             <div className="relative">
               <select
+                aria-label="カテゴリで絞り込み"
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as Category | 'all')}
                 className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
@@ -147,6 +149,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             {/* ソートセレクト */}
             <div className="relative">
               <select
+                aria-label="並び順"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"

@@ -46,10 +46,12 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2">
             {/* 無駄検知・断捨離ボタン */}
             <button
+              type="button"
               onClick={onOpenWasteModal}
+              aria-label={wasteCount > 0 ? `断捨離診断 (${wasteCount}件の候補)` : '断捨離診断'}
               className={`relative inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all ${
                 wasteCount > 0
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-200 animate-pulse'
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-200 animate-pulse motion-reduce:animate-none'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
               }`}
               title="無駄サブスクの診断と断捨離シミュレーション"
@@ -65,6 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* マネーフォワード連携ボタン */}
             <button
+              type="button"
               onClick={onOpenMfModal}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition-colors"
               title="マネーフォワード ME の明細CSVからサブスクを自動検知"
@@ -76,7 +79,9 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* カレンダー連携ボタン */}
             <button
+              type="button"
               onClick={onOpenCalendarModal}
+              aria-label="更新通知・カレンダー連携を開く"
               className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
               title="更新通知・カレンダー連携 (.ics / Googleカレンダー)"
             >
@@ -85,7 +90,9 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* バックアップ・復元ボタン */}
             <button
+              type="button"
               onClick={onOpenBackupModal}
+              aria-label="データ管理・バックアップを開く"
               className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
               title="バックアップ・エクスポート・初期化"
             >
@@ -94,6 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* 新規登録ボタン */}
             <button
+              type="button"
               onClick={onOpenAddModal}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-200 transition-all hover:scale-105"
             >

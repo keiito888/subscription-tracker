@@ -19,6 +19,7 @@ import {
   CheckCircle,
   Clock,
 } from 'lucide-react';
+import { Modal } from './Modal';
 
 interface WasteCleanerModalProps {
   isOpen: boolean;
@@ -66,8 +67,6 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
     [onUpdateSubscription]
   );
 
-  if (!isOpen) return null;
-
   // 断捨離候補アイテム抽出
   const wasteList = subscriptions
     .filter((s) => isWasteCandidate(s))
@@ -92,30 +91,31 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
     .reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
-        {/* ヘッダー */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-rose-600" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">
-                無駄サブスク断捨離シミュレーター
-              </h3>
-              <p className="text-xs text-slate-500">
-                満足度が低い・使っていないサブスクを整理して固定費を削減
-              </p>
-            </div>
+    <Modal isOpen={isOpen} onClose={onClose} labelledBy="waste-modal-title" maxWidthClass="max-w-2xl">
+      {/* ヘッダー */}
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-rose-600" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <h3 id="waste-modal-title" className="text-lg font-bold text-slate-900">
+              無駄サブスク断捨離シミュレーター
+            </h3>
+            <p className="text-xs text-slate-500">
+              満足度が低い・使っていないサブスクを整理して固定費を削減
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="閉じる"
+          className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
         {/* 節約シミュレーション看板 */}
         <div className="mt-4 p-5 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 text-white shadow-lg shadow-rose-200">
@@ -289,7 +289,6 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
             完了
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

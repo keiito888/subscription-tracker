@@ -151,9 +151,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         {/* 断捨離ポテンシャル（節約可能額） */}
-        <div
+        <button
+          type="button"
           onClick={onOpenWasteModal}
-          className="bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200 p-5 rounded-2xl shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all group"
+          className="text-left w-full bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200 p-5 rounded-2xl shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all group focus:outline-none focus:ring-2 focus:ring-rose-500/40"
         >
           <div className="flex items-center justify-between text-rose-700 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1">
@@ -172,7 +173,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span>不要サブスク削減診断</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 直近更新のアラートバナー (ある場合のみ強調表示) */}
@@ -196,7 +197,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                         daysLeft <= 1
-                          ? 'bg-rose-100 text-rose-700 animate-bounce'
+                          ? 'bg-rose-100 text-rose-700 animate-bounce motion-reduce:animate-none'
                           : 'bg-amber-100 text-amber-800'
                       }`}
                     >

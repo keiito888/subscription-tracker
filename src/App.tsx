@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { Subscription } from './types/subscription';
 import { loadSubscriptions, saveSubscriptions } from './utils/storage';
 import { isUpcomingSubscription, isWasteCandidate } from './utils/calculations';
@@ -10,6 +10,14 @@ import { MoneyForwardModal } from './components/MoneyForwardModal';
 import { WasteCleanerModal } from './components/WasteCleanerModal';
 import { CalendarModal } from './components/CalendarModal';
 import { BackupModal } from './components/BackupModal';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+
+interface ToastMessage {
+  id: number;
+  type: 'success' | 'error';
+  text: string;
+}
 
 export const App: React.FC = () => {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(() => loadSubscriptions());
@@ -21,6 +29,18 @@ export const App: React.FC = () => {
   const [isWasteOpen, setIsWasteOpen] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [pendingDeleteSub, setPendingDeleteSub] = useState<Subscription | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
+    setToast({ id: Date.now(), type, text });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   // 初回マウント時の更新間近通知チェック
   useEffect(() => {
@@ -50,8 +70,10 @@ export const App: React.FC = () => {
     let updated: Subscription[];
     if (exists) {
       updated = subscriptions.map((s) => (s.id === sub.id ? sub : s));
+      showToast(`「${sub.name}」を更新しました。`);
     } else {
       updated = [sub, ...subscriptions];
+      showToast(`「${sub.name}」を追加しました。`);
     }
     updateSubscriptions(updated);
   };
@@ -62,20 +84,26 @@ export const App: React.FC = () => {
     updateSubscriptions(updated);
   };
 
-  // 1件削除
+  // 1件削除確認モーダルを開く
   const handleDeleteSubscription = (id: string) => {
     const target = subscriptions.find((s) => s.id === id);
     if (!target) return;
-    if (confirm(`「${target.name}」を削除してもよろしいですか？`)) {
-      const updated = subscriptions.filter((s) => s.id !== id);
-      updateSubscriptions(updated);
-    }
+    setPendingDeleteSub(target);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!pendingDeleteSub) return;
+    const updated = subscriptions.filter((s) => s.id !== pendingDeleteSub.id);
+    updateSubscriptions(updated);
+    showToast(`「${pendingDeleteSub.name}」を削除しました。`);
+    setPendingDeleteSub(null);
   };
 
   // マネフォCSVからの一括追加
   const handleImportMoneyForward = (newSubs: Subscription[]) => {
     const updated = [...newSubs, ...subscriptions];
     updateSubscriptions(updated);
+    showToast(`${newSubs.length}件のサブスクを取り込みました。`);
   };
 
   // バックアップ復元
@@ -152,6 +180,34 @@ export const App: React.FC = () => {
         </div>
       </footer>
 
+      {/* トースト通知 */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg border text-xs font-semibold ${
+            toast.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          )}
+          <span className="leading-snug">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="通知を閉じる"
+            className="p-1 rounded-lg hover:bg-black/5 transition-colors ml-1"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* モーダル群 */}
       <SubscriptionModal
         key={isAddEditOpen ? editingSub?.id ?? 'new-sub' : 'closed'}
@@ -186,6 +242,17 @@ export const App: React.FC = () => {
         onClose={() => setIsBackupOpen(false)}
         subscriptions={subscriptions}
         onRestore={handleRestore}
+        onNotify={showToast}
+      />
+
+      <ConfirmDialog
+        isOpen={pendingDeleteSub !== null}
+        title="サブスクの削除"
+        message={`「${pendingDeleteSub?.name ?? ''}」を削除してもよろしいですか？この操作は取り消せません。`}
+        confirmLabel="削除する"
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDeleteSub(null)}
       />
     </div>
   );

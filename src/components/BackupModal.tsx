@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Subscription } from '../types/subscription';
 import {
   exportSubscriptionsAsJson,
@@ -14,41 +14,55 @@ import {
   RotateCcw,
   Trash2,
   Database,
+  AlertCircle,
 } from 'lucide-react';
+import { Modal } from './Modal';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface BackupModalProps {
   isOpen: boolean;
   onClose: () => void;
   subscriptions: Subscription[];
   onRestore: (subs: Subscription[]) => void;
+  onNotify: (message: string, type?: 'success' | 'error') => void;
 }
+
+type ConfirmAction = 'reset-sample' | 'clear-all' | null;
 
 export const BackupModal: React.FC<BackupModalProps> = ({
   isOpen,
   onClose,
   subscriptions,
   onRestore,
+  onNotify,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    setErrorMsg('');
+    setConfirmAction(null);
+    onClose();
+  };
 
   const handleJsonUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
+    setErrorMsg('');
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const parsed: unknown = JSON.parse(event.target?.result as string);
         const result = parseSubscriptionsBackup(parsed);
         if (!result) {
-          alert('無効なデータ形式です。SubTrack で出力した JSON バックアップファイルを選択してください。');
+          setErrorMsg('無効なデータ形式です。SubTrack で出力した JSON バックアップファイルを選択してください。');
           return;
         }
         if (Array.isArray(parsed) && parsed.length > 0 && result.valid.length === 0) {
-          alert('有効なサブスクデータが見つかりませんでした。ファイル内容をご確認ください。');
+          setErrorMsg('有効なサブスクデータが見つかりませんでした。ファイル内容をご確認ください。');
           return;
         }
 
@@ -57,33 +71,36 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           result.skippedCount > 0
             ? `${result.valid.length}件のデータを復元しました（不正な ${result.skippedCount}件はスキップされました）。`
             : `${result.valid.length}件のデータの復元が完了しました！`;
-        alert(msg);
-        onClose();
+        onNotify(msg, 'success');
+        handleClose();
       } catch (err) {
         console.error(err);
-        alert('ファイルの読み込みに失敗しました。有効な JSON ファイルかご確認ください。');
+        setErrorMsg('ファイルの読み込みに失敗しました。有効な JSON ファイルかご確認ください。');
       }
     };
     reader.readAsText(file);
   };
 
-  const handleResetSample = () => {
-    if (confirm('現在のデータをサンプルデータで上書きしますか？')) {
+  const handleExecuteConfirm = () => {
+    if (confirmAction === 'reset-sample') {
       onRestore(getInitialSampleData());
-      onClose();
-    }
-  };
-
-  const handleClearAll = () => {
-    if (confirm('本当にすべてのデータを削除しますか？この操作は取り消せません。')) {
+      onNotify('サンプルデータを再読み込みしました。', 'success');
+      handleClose();
+    } else if (confirmAction === 'clear-all') {
       onRestore([]);
-      onClose();
+      onNotify('すべてのデータを初期化しました。', 'success');
+      handleClose();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 my-8">
+    <>
+      <Modal
+        isOpen={isOpen && confirmAction === null}
+        onClose={handleClose}
+        labelledBy="backup-modal-title"
+        maxWidthClass="max-w-xl"
+      >
         {/* ヘッダー */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2">
@@ -91,14 +108,18 @@ export const BackupModal: React.FC<BackupModalProps> = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-900">データ管理 &amp; バックアップ</h3>
+              <h3 id="backup-modal-title" className="text-lg font-bold text-slate-900">
+                データ管理 &amp; バックアップ
+              </h3>
               <p className="text-xs text-slate-500">
                 データの書き出し、バックアップの復元、サンプル初期化
               </p>
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
+            aria-label="閉じる"
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -106,13 +127,26 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         </div>
 
         <div className="mt-4 space-y-4">
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
           {/* エクスポート */}
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
             <span className="text-xs font-bold text-slate-700">データのエクスポート</span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => exportSubscriptionsAsJson(subscriptions)}
+                onClick={() => {
+                  exportSubscriptionsAsJson(subscriptions);
+                  onNotify('JSONバックアップをダウンロードしました。', 'success');
+                }}
                 className="flex items-center justify-center gap-2 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
               >
                 <Download className="w-4 h-4 text-emerald-600" />
@@ -121,7 +155,10 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => exportSubscriptionsAsCsv(subscriptions)}
+                onClick={() => {
+                  exportSubscriptionsAsCsv(subscriptions);
+                  onNotify('CSVファイルをダウンロードしました。', 'success');
+                }}
                 className="flex items-center justify-center gap-2 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
               >
                 <FileSpreadsheet className="w-4 h-4 text-blue-600" />
@@ -161,7 +198,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
-                onClick={handleResetSample}
+                onClick={() => setConfirmAction('reset-sample')}
                 className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
@@ -170,7 +207,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
               <button
                 type="button"
-                onClick={handleClearAll}
+                onClick={() => setConfirmAction('clear-all')}
                 className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-600" />
@@ -183,13 +220,27 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         <div className="pt-4 border-t border-slate-100 mt-4 text-right">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="px-5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
           >
             閉じる
           </button>
         </div>
-      </div>
-    </div>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={isOpen && confirmAction !== null}
+        title={confirmAction === 'reset-sample' ? 'サンプルデータの再読み込み' : '全データの初期化'}
+        message={
+          confirmAction === 'reset-sample'
+            ? '現在のデータをサンプルデータで上書きしますか？'
+            : '本当にすべてのデータを削除しますか？この操作は取り消せません。'
+        }
+        confirmLabel={confirmAction === 'reset-sample' ? '上書きする' : 'すべて削除'}
+        variant={confirmAction === 'reset-sample' ? 'warning' : 'danger'}
+        onConfirm={handleExecuteConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
+    </>
   );
 };

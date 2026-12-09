@@ -91,7 +91,7 @@ export const DEFAULT_EXCHANGE_RATES: Record<Currency, number> = {
 
 export const STATUS_LABELS: Record<SubscriptionStatus, { label: string; color: string; badgeClass: string }> = {
   active: { label: '契約中', color: '#10b981', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  trial: { label: '無料体験中', color: '#f59e0b', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 animate-pulse' },
+  trial: { label: '無料体験中', color: '#f59e0b', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 animate-pulse motion-reduce:animate-none' },
   canceling: { label: '解約予定', color: '#ef4444', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
   paused: { label: '一時停止', color: '#6b7280', badgeClass: 'bg-gray-100 text-gray-800 border-gray-300' },
   canceled: { label: '解約済', color: '#9ca3af', badgeClass: 'bg-slate-100 text-slate-500 border-slate-200 line-through' },

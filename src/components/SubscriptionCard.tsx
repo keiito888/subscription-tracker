@@ -196,7 +196,9 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
         <div className="flex items-center gap-1">
           {/* 更新日を次期へ進める */}
           <button
+            type="button"
             onClick={handleAdvanceDate}
+            aria-label={`${subscription.name}の次回請求日を1周期先へ繰り延べる`}
             className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
             title={`次回請求日を1周期先(${cycleInfo.label})へ繰り延べる`}
           >
@@ -208,6 +210,7 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
             href={generateGoogleCalendarUrl(subscription)}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`${subscription.name}をGoogleカレンダーに追加`}
             className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
             title="Googleカレンダーにリマインダー追加"
           >
@@ -216,7 +219,9 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
           {/* 編集 */}
           <button
+            type="button"
             onClick={() => onEdit(subscription)}
+            aria-label={`${subscription.name}を編集`}
             className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
             title="編集"
           >
@@ -225,7 +230,9 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
           {/* 削除 */}
           <button
+            type="button"
             onClick={() => onDelete(subscription.id)}
+            aria-label={`${subscription.name}を削除`}
             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
             title="削除"
           >
