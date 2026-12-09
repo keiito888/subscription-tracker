@@ -11,6 +11,7 @@ import {
   isWasteCandidate,
 } from '../utils/calculations';
 import confetti from 'canvas-confetti';
+import { getSafeHttpUrl } from '../utils/storage';
 import {
   X,
   Sparkles,
@@ -226,19 +227,22 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 
                   {/* アクションボタン */}
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-1">
-                    {sub.cancelUrl ? (
-                      <a
-                        href={sub.cancelUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-bold underline"
-                      >
-                        <span>解約ページを開く</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <span className="text-[11px] text-slate-400">解約URL未登録</span>
-                    )}
+                    {(() => {
+                      const safeCancelUrl = getSafeHttpUrl(sub.cancelUrl);
+                      return safeCancelUrl ? (
+                        <a
+                          href={safeCancelUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-bold underline"
+                        >
+                          <span>解約ページを開く</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">解約URL未登録</span>
+                      );
+                    })()}
 
                     <div className="flex items-center gap-2">
                       {!isCanceling && (

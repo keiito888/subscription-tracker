@@ -9,6 +9,7 @@ import {
 } from '../utils/calculations';
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS } from '../utils/constants';
 import { generateGoogleCalendarUrl } from '../utils/calendar';
+import { getSafeHttpUrl } from '../utils/storage';
 import {
   ExternalLink,
   Edit2,
@@ -174,20 +175,23 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
       {/* フッターアクションバー */}
       <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-1">
         {/* 解約リンク */}
-        {subscription.cancelUrl ? (
-          <a
-            href={subscription.cancelUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline"
-            title="解約手続きページを開く"
-          >
-            <span>解約ページ</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        ) : (
-          <span className="text-[11px] text-slate-400">解約URLなし</span>
-        )}
+        {(() => {
+          const safeCancelUrl = getSafeHttpUrl(subscription.cancelUrl);
+          return safeCancelUrl ? (
+            <a
+              href={safeCancelUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline"
+              title="解約手続きページを開く"
+            >
+              <span>解約ページ</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          ) : (
+            <span className="text-[11px] text-slate-400">解約URLなし</span>
+          );
+        })()}
 
         <div className="flex items-center gap-1">
           {/* 更新日を次期へ進める */}

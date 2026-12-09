@@ -4,6 +4,7 @@ import {
   exportSubscriptionsAsJson,
   exportSubscriptionsAsCsv,
   getInitialSampleData,
+  parseSubscriptionsBackup,
 } from '../utils/storage';
 import {
   X,
@@ -34,22 +35,33 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
   const handleJsonUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (Array.isArray(parsed)) {
-          onRestore(parsed);
-          alert('データの復元が完了しました！');
-          onClose();
-        } else {
-          alert('無効なデータ形式です。');
+        const parsed: unknown = JSON.parse(event.target?.result as string);
+        const result = parseSubscriptionsBackup(parsed);
+        if (!result) {
+          alert('無効なデータ形式です。SubTrack で出力した JSON バックアップファイルを選択してください。');
+          return;
         }
+        if (Array.isArray(parsed) && parsed.length > 0 && result.valid.length === 0) {
+          alert('有効なサブスクデータが見つかりませんでした。ファイル内容をご確認ください。');
+          return;
+        }
+
+        onRestore(result.valid);
+        const msg =
+          result.skippedCount > 0
+            ? `${result.valid.length}件のデータを復元しました（不正な ${result.skippedCount}件はスキップされました）。`
+            : `${result.valid.length}件のデータの復元が完了しました！`;
+        alert(msg);
+        onClose();
       } catch (err) {
         console.error(err);
-        alert('ファイルの読み込みに失敗しました。');
+        alert('ファイルの読み込みに失敗しました。有効な JSON ファイルかご確認ください。');
       }
     };
     reader.readAsText(file);

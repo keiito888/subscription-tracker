@@ -11,6 +11,7 @@ import type {
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS, KNOWN_SERVICES } from '../utils/constants';
 import type { KnownServicePreset } from '../utils/constants';
 import { addMonthsClamped, formatLocalDate } from '../utils/calculations';
+import { getSafeHttpUrl } from '../utils/storage';
 import { X, Sparkles, Star } from 'lucide-react';
 
 interface SubscriptionModalProps {
@@ -108,8 +109,19 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     e.preventDefault();
     if (!name.trim()) return;
 
+    const trimmedUrl = cancelUrl.trim();
+    const safeCancelUrl = trimmedUrl ? getSafeHttpUrl(trimmedUrl) : undefined;
+    if (trimmedUrl && !safeCancelUrl) {
+      return;
+    }
+
     const subData: Subscription = {
-      id: subscriptionToEdit ? subscriptionToEdit.id : `sub-${Date.now()}`,
+      id:
+        subscriptionToEdit
+          ? subscriptionToEdit.id
+          : typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? `sub-${crypto.randomUUID()}`
+          : `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name: name.trim(),
       price: typeof price === 'number' ? price : 0,
       currency,
@@ -118,7 +130,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       status,
       nextBillingDate: nextBillingDate || formatLocalDate(new Date()),
       paymentMethod: paymentMethod.trim() || '未指定',
-      cancelUrl: cancelUrl.trim() || undefined,
+      cancelUrl: safeCancelUrl,
       cancelProcedureNote: cancelProcedureNote.trim() || undefined,
       usageFrequency,
       satisfaction,
@@ -387,6 +399,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               </label>
               <input
                 type="url"
+                pattern="https?://.*"
+                title="http:// または https:// で始まるURLを入力してください"
                 placeholder="https://..."
                 value={cancelUrl}
                 onChange={(e) => setCancelUrl(e.target.value)}

@@ -1,5 +1,6 @@
 import type { Subscription } from '../types/subscription';
 import { addDaysToDateStr, formatCurrency } from './calculations';
+import { getSafeHttpUrl } from './storage';
 
 /**
  * カレンダー出力対象のサブスクを抽出 (解約済・一時停止を除外)
@@ -64,9 +65,10 @@ export function generateGoogleCalendarUrl(sub: Subscription): string {
   const endFormatted = addDaysToDateStr(sub.nextBillingDate, 1).replace(/-/g, '');
   const dates = `${startFormatted}/${endFormatted}`;
 
+  const safeCancelUrl = getSafeHttpUrl(sub.cancelUrl);
   const details = encodeURIComponent(
     `サービス名: ${sub.name}\n金額: ${formatCurrency(sub.price, sub.currency)} / 周期: ${sub.cycle}\n決済方法: ${sub.paymentMethod}\n${
-      sub.cancelUrl ? `解約リンク: ${sub.cancelUrl}\n` : ''
+      safeCancelUrl ? `解約リンク: ${safeCancelUrl}\n` : ''
     }${sub.cancelProcedureNote ? `解約手順・注意点: ${sub.cancelProcedureNote}\n` : ''}`
   );
 
@@ -96,13 +98,14 @@ export function generateIcsContent(subscriptions: Subscription[]): string {
       `【サブスク更新】${sub.name} (${formatCurrency(sub.price, sub.currency)})`
     );
 
+    const safeCancelUrl = getSafeHttpUrl(sub.cancelUrl);
     const descParts = [
       `サービス: ${sub.name}`,
       `金額: ${formatCurrency(sub.price, sub.currency)}`,
       `決済: ${sub.paymentMethod}`,
     ];
-    if (sub.cancelUrl) {
-      descParts.push(`解約URL: ${sub.cancelUrl}`);
+    if (safeCancelUrl) {
+      descParts.push(`解約URL: ${safeCancelUrl}`);
     }
     if (sub.cancelProcedureNote) {
       descParts.push(`解約手順: ${sub.cancelProcedureNote}`);

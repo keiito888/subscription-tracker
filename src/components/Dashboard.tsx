@@ -9,6 +9,7 @@ import {
   isWasteCandidate,
 } from '../utils/calculations';
 import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
+import { getSafeHttpUrl } from '../utils/storage';
 import {
   CreditCard,
   AlertTriangle,
@@ -209,19 +210,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                  {sub.cancelUrl ? (
-                    <a
-                      href={sub.cancelUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-semibold underline"
-                    >
-                      解約ページ直通
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
-                    <span className="text-[11px] text-slate-400">解約URL未設定</span>
-                  )}
+                  {(() => {
+                    const safeCancelUrl = getSafeHttpUrl(sub.cancelUrl);
+                    return safeCancelUrl ? (
+                      <a
+                        href={safeCancelUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-semibold underline"
+                      >
+                        解約ページ直通
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">解約URL未設定</span>
+                    );
+                  })()}
                   {onSelectSubscription && (
                     <button
                       onClick={() => onSelectSubscription(sub)}
