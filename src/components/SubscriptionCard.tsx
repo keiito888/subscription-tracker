@@ -52,7 +52,7 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
   return (
     <div
-      className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-xs hover:shadow-md ${
+      className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md ${
         wasteRisk.isWaste
           ? 'border-rose-300 ring-1 ring-rose-200'
           : daysLeft >= 0 &&
@@ -107,7 +107,7 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-500 font-medium">残り日数:</span>
             <span
-              className={`font-bold px-1.5 py-0.2 rounded text-[11px] ${
+              className={`font-bold px-1.5 py-0.5 rounded text-[11px] ${
                 daysLeft < 0
                   ? 'bg-slate-200 text-slate-700'
                   : daysLeft === 0

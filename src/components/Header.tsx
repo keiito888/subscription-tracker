@@ -57,7 +57,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Sparkles className="w-4 h-4" />
               <span className="hidden sm:inline">断捨離診断</span>
               {wasteCount > 0 && (
-                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
+                <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                   {wasteCount}
                 </span>
               )}

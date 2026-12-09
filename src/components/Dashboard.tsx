@@ -187,7 +187,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {upcomingSubs.map(({ sub, daysLeft }) => (
               <div
                 key={sub.id}
-                className="bg-white rounded-xl p-3.5 border border-amber-200 shadow-xs flex flex-col justify-between"
+                className="bg-white rounded-xl p-3.5 border border-amber-200 shadow-sm flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-1">

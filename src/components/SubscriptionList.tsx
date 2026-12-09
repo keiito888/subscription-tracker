@@ -112,7 +112,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   return (
     <div className="space-y-4">
       {/* 検索・操作ツールバー */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           {/* 検索バー */}
           <div className="relative flex-1">
@@ -168,7 +168,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('all')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'all'
-                ? 'bg-emerald-600 text-white shadow-xs'
+                ? 'bg-emerald-600 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
@@ -178,7 +178,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('upcoming')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors flex items-center gap-1 ${
               activeTab === 'upcoming'
-                ? 'bg-amber-600 text-white shadow-xs'
+                ? 'bg-amber-600 text-white shadow-sm'
                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
             }`}
           >
@@ -189,7 +189,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('waste')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors flex items-center gap-1 ${
               activeTab === 'waste'
-                ? 'bg-rose-600 text-white shadow-xs'
+                ? 'bg-rose-600 text-white shadow-sm'
                 : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'
             }`}
           >
@@ -201,7 +201,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('trial')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'trial'
-                ? 'bg-purple-600 text-white shadow-xs'
+                ? 'bg-purple-600 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
@@ -211,7 +211,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('active')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'active'
-                ? 'bg-slate-800 text-white shadow-xs'
+                ? 'bg-slate-800 text-white shadow-sm'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >

@@ -12,8 +12,7 @@ import { CalendarModal } from './components/CalendarModal';
 import { BackupModal } from './components/BackupModal';
 
 export const App: React.FC = () => {
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>(() => loadSubscriptions());
 
   // モーダル表示状態
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
@@ -23,14 +22,10 @@ export const App: React.FC = () => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
 
-  // 初回読み込み
+  // 初回マウント時の更新間近通知チェック
   useEffect(() => {
-    const loaded = loadSubscriptions();
-    setSubscriptions(loaded);
-    setIsLoaded(true);
-
-    // 更新間近通知チェック
     if ('Notification' in window && Notification.permission === 'granted') {
+      const loaded = loadSubscriptions();
       const urgent = loaded.filter((s) =>
         isUpcomingSubscription(s, Math.max(0, s.notifyDaysBefore ?? 3))
       );
@@ -103,14 +98,6 @@ export const App: React.FC = () => {
   // 無駄サブスク（断捨離推奨）件数
   const wasteCount = subscriptions.filter((s) => isWasteCandidate(s)).length;
 
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
-        読み込み中...
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
       {/* ナビゲーションバー */}
@@ -167,6 +154,7 @@ export const App: React.FC = () => {
 
       {/* モーダル群 */}
       <SubscriptionModal
+        key={isAddEditOpen ? editingSub?.id ?? 'new-sub' : 'closed'}
         isOpen={isAddEditOpen}
         onClose={() => setIsAddEditOpen(false)}
         onSave={handleSaveSubscription}

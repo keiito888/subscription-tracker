@@ -48,7 +48,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 my-8">
         {/* ヘッダー */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -92,7 +92,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
                 type="button"
                 disabled={exportableSubs.length === 0}
                 onClick={handleDownloadIcs}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>.ics ファイルをダウンロード ({exportableSubs.length}件)</span>
@@ -127,7 +127,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
                 <button
                   type="button"
                   onClick={handleRequestNotif}
-                  className="px-3 py-1 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-xs"
+                  className="px-3 py-1 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-sm"
                 >
                   通知を許可する
                 </button>

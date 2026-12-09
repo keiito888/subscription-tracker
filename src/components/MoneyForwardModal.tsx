@@ -209,7 +209,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl border border-slate-100 my-8">
         {/* ヘッダー */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -270,7 +270,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
             </p>
 
             <div className="flex items-center gap-3 mt-2">
-              <label className="cursor-pointer px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors">
+              <label className="cursor-pointer px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-sm transition-colors">
                 ファイルを選択
                 <input
                   type="file"
@@ -361,11 +361,11 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                             {cand.name}
                           </span>
                           {isAlreadyAdded && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
                               登録済
                             </span>
                           )}
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
                             信頼度 {cand.similarityScore}%
                           </span>
                         </div>

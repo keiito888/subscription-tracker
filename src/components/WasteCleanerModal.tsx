@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import type { Subscription } from '../types/subscription';
 import {
   assessWasteRisk,
@@ -34,6 +34,37 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 }) => {
   const [justCanceledIds, setJustCanceledIds] = useState<string[]>([]);
 
+  // 解約完了ハンドラ (紙吹雪エフェクト発火！)
+  const handleMarkCanceled = useCallback(
+    (sub: Subscription) => {
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+      });
+
+      setJustCanceledIds((prev) => [...prev, sub.id]);
+      onUpdateSubscription({
+        ...sub,
+        status: 'canceled',
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [onUpdateSubscription]
+  );
+
+  // 解約予定へ切り替え
+  const handleMarkCanceling = useCallback(
+    (sub: Subscription) => {
+      onUpdateSubscription({
+        ...sub,
+        status: 'canceling',
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [onUpdateSubscription]
+  );
+
   if (!isOpen) return null;
 
   // 断捨離候補アイテム抽出
@@ -59,33 +90,8 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
     .filter((s) => justCanceledIds.includes(s.id))
     .reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
 
-  // 解約完了ハンドラ (紙吹雪エフェクト発火！)
-  const handleMarkCanceled = (sub: Subscription) => {
-    confetti({
-      particleCount: 100,
-      spread: 70,
-      origin: { y: 0.6 },
-    });
-
-    setJustCanceledIds((prev) => [...prev, sub.id]);
-    onUpdateSubscription({
-      ...sub,
-      status: 'canceled',
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
-  // 解約予定へ切り替え
-  const handleMarkCanceling = (sub: Subscription) => {
-    onUpdateSubscription({
-      ...sub,
-      status: 'canceling',
-      updatedAt: new Date().toISOString(),
-    });
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
         {/* ヘッダー */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -248,7 +254,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleMarkCanceled(sub)}
-                        className="px-3.5 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-transform hover:scale-105 flex items-center gap-1"
+                        className="px-3.5 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition-transform hover:scale-105 flex items-center gap-1"
                       >
                         <CheckCircle className="w-3.5 h-3.5" />
                         <span>解約完了！</span>

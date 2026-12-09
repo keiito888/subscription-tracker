@@ -26,20 +26,32 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   onSave,
   subscriptionToEdit,
 }) => {
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState<number | ''>(1000);
-  const [currency, setCurrency] = useState<Currency>('JPY');
-  const [cycle, setCycle] = useState<BillingCycle>('monthly');
-  const [category, setCategory] = useState<Category>('video');
-  const [status, setStatus] = useState<SubscriptionStatus>('active');
-  const [nextBillingDate, setNextBillingDate] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('');
-  const [cancelUrl, setCancelUrl] = useState('');
-  const [cancelProcedureNote, setCancelProcedureNote] = useState('');
-  const [usageFrequency, setUsageFrequency] = useState<UsageFrequency>('weekly');
-  const [satisfaction, setSatisfaction] = useState<SatisfactionLevel>(4);
-  const [memo, setMemo] = useState('');
-  const [notifyDaysBefore, setNotifyDaysBefore] = useState(3);
+  const [name, setName] = useState(() => subscriptionToEdit?.name ?? '');
+  const [price, setPrice] = useState<number | ''>(() => subscriptionToEdit?.price ?? 1000);
+  const [currency, setCurrency] = useState<Currency>(() => subscriptionToEdit?.currency ?? 'JPY');
+  const [cycle, setCycle] = useState<BillingCycle>(() => subscriptionToEdit?.cycle ?? 'monthly');
+  const [category, setCategory] = useState<Category>(() => subscriptionToEdit?.category ?? 'video');
+  const [status, setStatus] = useState<SubscriptionStatus>(() => subscriptionToEdit?.status ?? 'active');
+  const [nextBillingDate, setNextBillingDate] = useState(
+    () => subscriptionToEdit?.nextBillingDate ?? formatLocalDate(addMonthsClamped(new Date(), 1))
+  );
+  const [paymentMethod, setPaymentMethod] = useState(
+    () => subscriptionToEdit?.paymentMethod ?? 'クレジットカード'
+  );
+  const [cancelUrl, setCancelUrl] = useState(() => subscriptionToEdit?.cancelUrl ?? '');
+  const [cancelProcedureNote, setCancelProcedureNote] = useState(
+    () => subscriptionToEdit?.cancelProcedureNote ?? ''
+  );
+  const [usageFrequency, setUsageFrequency] = useState<UsageFrequency>(
+    () => subscriptionToEdit?.usageFrequency ?? 'weekly'
+  );
+  const [satisfaction, setSatisfaction] = useState<SatisfactionLevel>(
+    () => subscriptionToEdit?.satisfaction ?? 4
+  );
+  const [memo, setMemo] = useState(() => subscriptionToEdit?.memo ?? '');
+  const [notifyDaysBefore, setNotifyDaysBefore] = useState(
+    () => subscriptionToEdit?.notifyDaysBefore ?? 3
+  );
 
   // 入力サジェスト候補
   const [suggestions, setSuggestions] = useState<KnownServicePreset[]>([]);
@@ -59,43 +71,6 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showSuggestions]);
-
-  useEffect(() => {
-    if (subscriptionToEdit) {
-      setName(subscriptionToEdit.name);
-      setPrice(subscriptionToEdit.price);
-      setCurrency(subscriptionToEdit.currency);
-      setCycle(subscriptionToEdit.cycle);
-      setCategory(subscriptionToEdit.category);
-      setStatus(subscriptionToEdit.status);
-      setNextBillingDate(subscriptionToEdit.nextBillingDate);
-      setPaymentMethod(subscriptionToEdit.paymentMethod || '');
-      setCancelUrl(subscriptionToEdit.cancelUrl || '');
-      setCancelProcedureNote(subscriptionToEdit.cancelProcedureNote || '');
-      setUsageFrequency(subscriptionToEdit.usageFrequency);
-      setSatisfaction(subscriptionToEdit.satisfaction);
-      setMemo(subscriptionToEdit.memo || '');
-      setNotifyDaysBefore(subscriptionToEdit.notifyDaysBefore ?? 3);
-    } else {
-      // 新規デフォルト (1ヶ月後・ローカルタイム基準)
-      const defaultDate = formatLocalDate(addMonthsClamped(new Date(), 1));
-
-      setName('');
-      setPrice(1000);
-      setCurrency('JPY');
-      setCycle('monthly');
-      setCategory('video');
-      setStatus('active');
-      setNextBillingDate(defaultDate);
-      setPaymentMethod('クレジットカード');
-      setCancelUrl('');
-      setCancelProcedureNote('');
-      setUsageFrequency('weekly');
-      setSatisfaction(4);
-      setMemo('');
-      setNotifyDaysBefore(3);
-    }
-  }, [subscriptionToEdit, isOpen]);
 
   if (!isOpen) return null;
 
@@ -158,7 +133,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
         {/* モーダルヘッダー */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
