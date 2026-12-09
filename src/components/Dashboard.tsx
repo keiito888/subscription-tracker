@@ -1,12 +1,12 @@
 import type { Subscription } from '../types/subscription';
 import {
-  getMonthlyEquivalent,
-  getYearlyEquivalent,
+  getMonthlyEquivalentJpy,
+  getYearlyEquivalentJpy,
   formatCurrency,
   getDaysUntilNextBilling,
   assessWasteRisk,
 } from '../utils/calculations';
-import { CATEGORIES } from '../utils/constants';
+import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
 import {
   CreditCard,
   AlertTriangle,
@@ -32,8 +32,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     (s) => s.status === 'active' || s.status === 'trial' || s.status === 'canceling'
   );
 
-  const totalMonthly = activeSubs.reduce((acc, s) => acc + getMonthlyEquivalent(s), 0);
-  const totalYearly = activeSubs.reduce((acc, s) => acc + getYearlyEquivalent(s), 0);
+  const hasForeignCurrency = activeSubs.some((s) => s.currency !== 'JPY');
+  const totalMonthly = activeSubs.reduce((acc, s) => acc + getMonthlyEquivalentJpy(s), 0);
+  const totalYearly = activeSubs.reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
 
   // 7日以内の更新予定
   const upcomingSubs = activeSubs
@@ -46,16 +47,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .map((s) => ({ sub: s, assessment: assessWasteRisk(s) }))
     .filter((item) => item.assessment.isWaste);
 
-  const wasteMonthlySavings = wasteItems.reduce(
-    (acc, item) => acc + getMonthlyEquivalent(item.sub),
+  const wasteYearlySavings = wasteItems.reduce(
+    (acc, item) => acc + getYearlyEquivalentJpy(item.sub),
     0
   );
-  const wasteYearlySavings = wasteMonthlySavings * 12;
 
-  // カテゴリ別集計
+  // カテゴリ別集計 (JPY換算)
   const categoryTotals: Record<string, { total: number; count: number }> = {};
   for (const sub of activeSubs) {
-    const monthly = getMonthlyEquivalent(sub);
+    const monthly = getMonthlyEquivalentJpy(sub);
     if (!categoryTotals[sub.category]) {
       categoryTotals[sub.category] = { total: 0, count: 0 };
     }
@@ -75,6 +75,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   return (
     <div className="space-y-6">
+      {hasForeignCurrency && (
+        <div className="text-xs text-slate-500 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            ※ 外貨建てサブスクは参考レートで円換算して集計しています（1 USD = ¥{DEFAULT_EXCHANGE_RATES.USD} / 1 EUR = ¥{DEFAULT_EXCHANGE_RATES.EUR}）
+          </span>
+        </div>
+      )}
       {/* 4分割メイン指標カード */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 月額換算 */}

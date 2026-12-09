@@ -4,6 +4,8 @@ import {
   assessWasteRisk,
   getMonthlyEquivalent,
   getYearlyEquivalent,
+  getMonthlyEquivalentJpy,
+  getYearlyEquivalentJpy,
   formatCurrency,
   getDaysUntilNextBilling,
 } from '../utils/calculations';
@@ -41,19 +43,21 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
       assessment: assessWasteRisk(s),
       monthly: getMonthlyEquivalent(s),
       yearly: getYearlyEquivalent(s),
+      monthlyJpy: getMonthlyEquivalentJpy(s),
+      yearlyJpy: getYearlyEquivalentJpy(s),
       daysLeft: getDaysUntilNextBilling(s.nextBillingDate),
     }))
     .filter((item) => item.assessment.isWaste || item.sub.status === 'canceling')
     .sort((a, b) => b.assessment.score - a.assessment.score);
 
-  // 節約可能総額
-  const totalMonthlyPotential = wasteList.reduce((acc, item) => acc + item.monthly, 0);
-  const totalYearlyPotential = totalMonthlyPotential * 12;
+  // 節約可能総額 (JPY換算ベース)
+  const totalMonthlyPotential = wasteList.reduce((acc, item) => acc + item.monthlyJpy, 0);
+  const totalYearlyPotential = wasteList.reduce((acc, item) => acc + item.yearlyJpy, 0);
 
-  // 今回のセッションで解約達成した金額
+  // 今回のセッションで解約達成した金額 (JPY換算ベース)
   const savedAnnualSoFar = subscriptions
     .filter((s) => justCanceledIds.includes(s.id))
-    .reduce((acc, s) => acc + getYearlyEquivalent(s), 0);
+    .reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
 
   // 解約完了ハンドラ (紙吹雪エフェクト発火！)
   const handleMarkCanceled = (sub: Subscription) => {
@@ -137,7 +141,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
         {/* 候補リスト */}
         <div className="mt-5 space-y-3 max-h-96 overflow-y-auto pr-1">
           {wasteList.length > 0 ? (
-            wasteList.map(({ sub, assessment, daysLeft, monthly, yearly }) => {
+            wasteList.map(({ sub, assessment, daysLeft, monthly, yearly, yearlyJpy }) => {
               const isCanceling = sub.status === 'canceling';
 
               return (
@@ -170,11 +174,16 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 
                     <div className="text-right shrink-0">
                       <div className="text-sm font-black text-slate-900">
-                        {formatCurrency(yearly)} /年
+                        {formatCurrency(yearly, sub.currency)} /年
                       </div>
                       <div className="text-xs text-slate-500">
-                        ({formatCurrency(monthly)}/月)
+                        ({formatCurrency(monthly, sub.currency)}/月)
                       </div>
+                      {sub.currency !== 'JPY' && (
+                        <div className="text-[11px] text-slate-400">
+                          約{formatCurrency(yearlyJpy, 'JPY')}/年
+                        </div>
+                      )}
                     </div>
                   </div>
 

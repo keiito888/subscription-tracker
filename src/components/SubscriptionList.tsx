@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import type { Subscription, Category } from '../types/subscription';
 import { SubscriptionCard } from './SubscriptionCard';
 import {
-  getMonthlyEquivalent,
+  getMonthlyEquivalentJpy,
   getDaysUntilNextBilling,
   assessWasteRisk,
 } from '../utils/calculations';
@@ -96,9 +96,9 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
           case 'date_desc':
             return getDaysUntilNextBilling(b.nextBillingDate) - getDaysUntilNextBilling(a.nextBillingDate);
           case 'price_desc':
-            return getMonthlyEquivalent(b) - getMonthlyEquivalent(a);
+            return getMonthlyEquivalentJpy(b) - getMonthlyEquivalentJpy(a);
           case 'price_asc':
-            return getMonthlyEquivalent(a) - getMonthlyEquivalent(b);
+            return getMonthlyEquivalentJpy(a) - getMonthlyEquivalentJpy(b);
           case 'satisfaction_asc':
             return a.satisfaction - b.satisfaction;
           case 'name':

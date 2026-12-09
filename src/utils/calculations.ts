@@ -1,25 +1,38 @@
 import type { Subscription, BillingCycle, Currency } from '../types/subscription';
+import { DEFAULT_EXCHANGE_RATES } from './constants';
 
 /**
- * 月額換算値を算出
+ * 指定通貨をJPY換算値に変換
+ */
+export function toJpyEquivalent(
+  amount: number,
+  currency: Currency = 'JPY',
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): number {
+  const rate = rates[currency] ?? 1;
+  return Math.round(amount * rate);
+}
+
+/**
+ * 月額換算値を算出（元通貨）
  */
 export function getMonthlyEquivalent(sub: Pick<Subscription, 'price' | 'cycle'>): number {
   switch (sub.cycle) {
     case 'monthly':
       return sub.price;
     case 'yearly':
-      return Math.round(sub.price / 12);
+      return sub.price / 12;
     case 'quarterly':
-      return Math.round(sub.price / 3);
+      return sub.price / 3;
     case 'weekly':
-      return Math.round(sub.price * 4.33);
+      return (sub.price * 52) / 12;
     default:
       return sub.price;
   }
 }
 
 /**
- * 年額換算値を算出
+ * 年額換算値を算出（元通貨）
  */
 export function getYearlyEquivalent(sub: Pick<Subscription, 'price' | 'cycle'>): number {
   switch (sub.cycle) {
@@ -30,10 +43,30 @@ export function getYearlyEquivalent(sub: Pick<Subscription, 'price' | 'cycle'>):
     case 'quarterly':
       return sub.price * 4;
     case 'weekly':
-      return Math.round(sub.price * 52);
+      return sub.price * 52;
     default:
       return sub.price * 12;
   }
+}
+
+/**
+ * 月額換算値を算出（JPY換算）
+ */
+export function getMonthlyEquivalentJpy(
+  sub: Pick<Subscription, 'price' | 'cycle' | 'currency'>,
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): number {
+  return toJpyEquivalent(getMonthlyEquivalent(sub), sub.currency, rates);
+}
+
+/**
+ * 年額換算値を算出（JPY換算）
+ */
+export function getYearlyEquivalentJpy(
+  sub: Pick<Subscription, 'price' | 'cycle' | 'currency'>,
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): number {
+  return toJpyEquivalent(getYearlyEquivalent(sub), sub.currency, rates);
 }
 
 /**
@@ -90,13 +123,17 @@ export interface WasteRiskAssessment {
   severity: 'high' | 'medium' | 'low';
 }
 
-export function assessWasteRisk(sub: Subscription): WasteRiskAssessment {
+export function assessWasteRisk(
+  sub: Subscription,
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): WasteRiskAssessment {
   // 解約済み・一時停止は対象外
   if (sub.status === 'canceled' || sub.status === 'paused') {
     return { isWaste: false, score: 0, reason: '', severity: 'low' };
   }
 
   const monthlyPrice = getMonthlyEquivalent(sub);
+  const monthlyPriceJpy = getMonthlyEquivalentJpy(sub, rates);
   let score = 0;
   const reasons: string[] = [];
 
@@ -118,11 +155,15 @@ export function assessWasteRisk(sub: Subscription): WasteRiskAssessment {
     reasons.push('月数回しか利用していない');
   }
 
-  // 価格インパクト加点
-  if (monthlyPrice >= 3000) {
+  // 価格インパクト加点 (JPY換算ベース)
+  if (monthlyPriceJpy >= 3000) {
     score += 15;
     if (sub.satisfaction <= 2 || sub.usageFrequency === 'rare') {
-      reasons.push(`月額換算 ${formatCurrency(monthlyPrice)} と高額`);
+      const priceText =
+        sub.currency === 'JPY'
+          ? formatCurrency(monthlyPriceJpy, 'JPY')
+          : `${formatCurrency(monthlyPrice, sub.currency)} (約${formatCurrency(monthlyPriceJpy, 'JPY')})`;
+      reasons.push(`月額換算 ${priceText} と高額`);
     }
   }
 

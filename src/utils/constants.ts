@@ -1,4 +1,4 @@
-import type { Category, CategoryInfo, BillingCycle, SubscriptionStatus, UsageFrequency } from '../types/subscription';
+import type { Category, CategoryInfo, BillingCycle, SubscriptionStatus, UsageFrequency, Currency } from '../types/subscription';
 
 export const CATEGORIES: Record<Category, CategoryInfo> = {
   video: {
@@ -80,6 +80,13 @@ export const CYCLE_LABELS: Record<BillingCycle, { label: string; short: string; 
   yearly: { label: '年払い (年額)', short: '年', monthsFactor: 12 },
   quarterly: { label: '3ヶ月ごと (四半期)', short: '3ヶ月', monthsFactor: 3 },
   weekly: { label: '週払い (週額)', short: '週', monthsFactor: 0.23 },
+};
+
+// 参考為替レート (1通貨あたり円)
+export const DEFAULT_EXCHANGE_RATES: Record<Currency, number> = {
+  JPY: 1,
+  USD: 150,
+  EUR: 165,
 };
 
 export const STATUS_LABELS: Record<SubscriptionStatus, { label: string; color: string; badgeClass: string }> = {
