@@ -312,10 +312,10 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
         if (parts) {
           const baseDateStr = formatLocalDate(new Date(parts.year, parts.month - 1, parts.day));
           const todayStr = formatLocalDate(new Date());
-          let candidateDate = advanceBillingDate(baseDateStr, cycle);
+          let candidateDate = advanceBillingDate(baseDateStr, cycle, parts.day);
           let guard = 0;
           while (candidateDate < todayStr && guard < 120) {
-            candidateDate = advanceBillingDate(candidateDate, cycle);
+            candidateDate = advanceBillingDate(candidateDate, cycle, parts.day);
             guard++;
           }
           nextEstimatedDate = candidateDate;

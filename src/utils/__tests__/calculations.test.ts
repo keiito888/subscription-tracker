@@ -12,6 +12,7 @@ import {
   addDaysToDateStr,
   getDaysUntilNextBilling,
   advanceBillingDate,
+  getBillingAnchorDay,
   assessWasteRisk,
   isActiveSubscription,
   isUpcomingSubscription,
@@ -111,6 +112,25 @@ describe('calculations: date helpers', () => {
     expect(advanceBillingDate('2026-01-31', 'quarterly')).toBe('2026-04-30');
     expect(advanceBillingDate('2024-02-29', 'yearly')).toBe('2025-02-28');
     expect(advanceBillingDate('2026-03-28', 'weekly')).toBe('2026-04-04');
+  });
+
+  it('advanceBillingDate keeps the original billing day across clamped months when anchorDay is given', () => {
+    expect(advanceBillingDate('2026-02-28', 'monthly', 31)).toBe('2026-03-31');
+    expect(advanceBillingDate('2026-04-30', 'monthly', 31)).toBe('2026-05-31');
+    expect(advanceBillingDate('2026-02-28', 'monthly', 30)).toBe('2026-03-30');
+    expect(advanceBillingDate('2025-02-28', 'yearly', 29)).toBe('2026-02-28');
+    expect(advanceBillingDate('2026-03-28', 'weekly', 31)).toBe('2026-04-04');
+    // invalid anchor is ignored
+    expect(advanceBillingDate('2026-02-28', 'monthly', 0)).toBe('2026-03-28');
+    // anchor is ignored when the current date was not clamped (user changed billing day)
+    expect(advanceBillingDate('2026-03-15', 'monthly', 31)).toBe('2026-04-15');
+    expect(advanceBillingDate('2026-04-30', 'monthly', 15)).toBe('2026-05-30');
+  });
+
+  it('getBillingAnchorDay reads the day from firstBillingDate', () => {
+    expect(getBillingAnchorDay({ firstBillingDate: '2026-01-31' })).toBe(31);
+    expect(getBillingAnchorDay({ firstBillingDate: undefined })).toBeUndefined();
+    expect(getBillingAnchorDay({ firstBillingDate: 'invalid' })).toBeUndefined();
   });
 });
 

@@ -153,33 +153,50 @@ export function getDaysUntilNextBilling(
 
 /**
  * 次回更新日を1周期分進める (月末ロールオーバー防止付き)
+ *
+ * anchorDay（本来の請求日 1-31）を渡すと、月末クランプで縮んだ日付を
+ * 次の周期で元の請求日へ戻す (例: 1/31 → 2/28 → 3/31)。
+ * 週次は日数加算のため anchorDay を無視する。
  */
-export function advanceBillingDate(dateStr: string, cycle: BillingCycle): string {
+export function advanceBillingDate(
+  dateStr: string,
+  cycle: BillingCycle,
+  anchorDay?: number
+): string {
   const parts = parseDateParts(dateStr);
   if (!parts) return dateStr;
 
-  const base = new Date(parts.year, parts.month - 1, parts.day);
-  let next: Date;
-
-  switch (cycle) {
-    case 'monthly':
-      next = addMonthsClamped(base, 1);
-      break;
-    case 'yearly':
-      next = addMonthsClamped(base, 12);
-      break;
-    case 'quarterly':
-      next = addMonthsClamped(base, 3);
-      break;
-    case 'weekly':
-      next = new Date(parts.year, parts.month - 1, parts.day + 7);
-      break;
-    default:
-      next = addMonthsClamped(base, 1);
-      break;
+  if (cycle === 'weekly') {
+    return formatLocalDate(new Date(parts.year, parts.month - 1, parts.day + 7));
   }
 
-  return formatLocalDate(next);
+  const monthsToAdd = cycle === 'yearly' ? 12 : cycle === 'quarterly' ? 3 : 1;
+  // アンカーは「現在日が月末クランプで縮んでいる」場合のみ適用する。
+  // ユーザーが請求日を手動で変更した場合 (例: 31日→15日) に古いアンカーで上書きしないため。
+  const isMonthEnd = parts.day === new Date(parts.year, parts.month, 0).getDate();
+  const useAnchor =
+    anchorDay !== undefined &&
+    Number.isInteger(anchorDay) &&
+    anchorDay <= 31 &&
+    anchorDay > parts.day &&
+    isMonthEnd;
+  const targetDay = useAnchor ? anchorDay : parts.day;
+  const targetMonthIndex = parts.month - 1 + monthsToAdd;
+  const lastDayOfTargetMonth = new Date(parts.year, targetMonthIndex + 1, 0).getDate();
+
+  return formatLocalDate(
+    new Date(parts.year, targetMonthIndex, Math.min(targetDay, lastDayOfTargetMonth))
+  );
+}
+
+/**
+ * 請求日アンカー（本来の請求日）を取得。firstBillingDate の日を基準とする。
+ */
+export function getBillingAnchorDay(
+  sub: Pick<Subscription, 'firstBillingDate'>
+): number | undefined {
+  if (!sub.firstBillingDate) return undefined;
+  return parseDateParts(sub.firstBillingDate)?.day;
 }
 
 /**

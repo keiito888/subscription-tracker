@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { MoneyForwardRecord } from '../../types/subscription';
 import {
   parseCsvRows,
@@ -96,6 +96,28 @@ describe('moneyforward: detectSubscriptionsFromMF', () => {
     expect(detected).toHaveLength(1);
     expect(detected[0].name).toBe('Netflix');
     expect(detected[0].occurrences).toBe(1);
+  });
+
+  describe('next billing date estimation', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('keeps a month-end billing day when rolling forward across short months', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 5, 10)); // 2026-06-10 (local)
+
+      const records: MoneyForwardRecord[] = [
+        makeRecord({ id: '1', date: '2025/12/31', content: '月末クラウド', amount: -980 }),
+        makeRecord({ id: '2', date: '2026/01/31', content: '月末クラウド', amount: -980 }),
+      ];
+
+      const detected = detectSubscriptionsFromMF(records);
+      expect(detected).toHaveLength(1);
+      expect(detected[0].cycle).toBe('monthly');
+      // 1/31 → 2/28 → 3/31 → 4/30 → 5/31 → 6/30 (not drifting to 6/28)
+      expect(detected[0].nextEstimatedDate).toBe('2026-06-30');
+    });
   });
 
   it('detects weekly, quarterly, and yearly billing cycles from date intervals', () => {

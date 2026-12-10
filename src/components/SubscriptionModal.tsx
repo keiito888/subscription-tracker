@@ -128,6 +128,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       category,
       status,
       nextBillingDate: nextBillingDate || formatLocalDate(new Date()),
+      // 請求日アンカー: 日付未変更の編集では維持し、新規作成・日付変更時は入力日を基準にする
+      firstBillingDate:
+        subscriptionToEdit && subscriptionToEdit.nextBillingDate === nextBillingDate
+          ? subscriptionToEdit.firstBillingDate
+          : nextBillingDate || formatLocalDate(new Date()),
       paymentMethod: paymentMethod.trim() || '未指定',
       cancelUrl: safeCancelUrl,
       cancelProcedureNote: cancelProcedureNote.trim() || undefined,

@@ -190,6 +190,8 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           cycle: c.cycle,
           category: c.suggestedCategory,
           status: 'active',
+          // 直近の実引き落とし日を請求日アンカーとして記録
+          firstBillingDate: c.dates[0],
           nextBillingDate: c.nextEstimatedDate,
           paymentMethod: c.institution || 'マネフォ連携',
           cancelUrl: preset?.cancelUrl,

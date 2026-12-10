@@ -5,6 +5,7 @@ import {
   formatCurrency,
   getDaysUntilNextBilling,
   advanceBillingDate,
+  getBillingAnchorDay,
   assessWasteRisk,
 } from '../utils/calculations';
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS } from '../utils/constants';
@@ -43,9 +44,15 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
   // 次回日付へワンクリックで進める（今月分の支払いが済んだ場合）
   const handleAdvanceDate = () => {
-    const nextDate = advanceBillingDate(subscription.nextBillingDate, subscription.cycle);
+    const nextDate = advanceBillingDate(
+      subscription.nextBillingDate,
+      subscription.cycle,
+      getBillingAnchorDay(subscription)
+    );
     onUpdate({
       ...subscription,
+      // 請求日アンカー未記録なら、進める前の日付を基準として記録
+      firstBillingDate: subscription.firstBillingDate ?? subscription.nextBillingDate,
       nextBillingDate: nextDate,
       updatedAt: new Date().toISOString(),
     });
