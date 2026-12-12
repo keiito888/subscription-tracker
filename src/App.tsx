@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { Subscription } from './types/subscription';
 import { loadSubscriptions, saveSubscriptions } from './utils/storage';
-import { isUpcomingSubscription, isWasteCandidate } from './utils/calculations';
+import {
+  isUpcomingSubscription,
+  isWasteCandidate,
+  isOverdueSubscription,
+  rollForwardBillingDate,
+} from './utils/calculations';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { SubscriptionList } from './components/SubscriptionList';
@@ -30,6 +35,7 @@ export const App: React.FC = () => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [pendingDeleteSub, setPendingDeleteSub] = useState<Subscription | null>(null);
+  const [isRollForwardConfirmOpen, setIsRollForwardConfirmOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
@@ -99,6 +105,30 @@ export const App: React.FC = () => {
     setPendingDeleteSub(null);
   };
 
+  // 請求日を過ぎた契約中サブスクを、今日以降の直近の請求日へ一括で繰り越す
+  const overdueSubs = subscriptions.filter((s) => isOverdueSubscription(s));
+
+  const handleConfirmRollForward = () => {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    let count = 0;
+    const updated = subscriptions.map((s) => {
+      if (!isOverdueSubscription(s, now)) return s;
+      count++;
+      return {
+        ...s,
+        // 請求日アンカー未記録なら、繰り越し前の日付を基準として記録
+        firstBillingDate: s.firstBillingDate ?? s.nextBillingDate,
+        nextBillingDate: rollForwardBillingDate(s, now),
+        updatedAt: nowIso,
+      };
+    });
+    setIsRollForwardConfirmOpen(false);
+    if (count === 0) return;
+    updateSubscriptions(updated);
+    showToast(`${count}件の次回請求日を更新しました。`);
+  };
+
   // マネフォCSVからの一括追加
   const handleImportMoneyForward = (newSubs: Subscription[]) => {
     const updated = [...newSubs, ...subscriptions];
@@ -145,6 +175,7 @@ export const App: React.FC = () => {
           subscriptions={subscriptions}
           onOpenWasteModal={() => setIsWasteOpen(true)}
           onSelectSubscription={handleOpenEdit}
+          onRollForwardOverdue={() => setIsRollForwardConfirmOpen(true)}
         />
 
         {/* サブスク一覧セクション */}
@@ -253,6 +284,18 @@ export const App: React.FC = () => {
         variant="danger"
         onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDeleteSub(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={isRollForwardConfirmOpen}
+        title="次回請求日の一括更新"
+        message={`請求日を過ぎた ${overdueSubs.length} 件（${overdueSubs
+          .map((s) => s.name)
+          .join('、')}）の次回請求日を、今日以降の直近の請求日へ進めます。すでに解約したものがあれば、先にステータスを「解約済」に変更してください。`}
+        confirmLabel="一括更新する"
+        variant="warning"
+        onConfirm={handleConfirmRollForward}
+        onCancel={() => setIsRollForwardConfirmOpen(false)}
       />
     </div>
   );

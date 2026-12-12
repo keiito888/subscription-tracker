@@ -17,6 +17,8 @@ import {
   isActiveSubscription,
   isUpcomingSubscription,
   isWasteCandidate,
+  isOverdueSubscription,
+  rollForwardBillingDate,
   formatCurrency,
 } from '../calculations';
 
@@ -173,5 +175,45 @@ describe('calculations: waste risk & status predicates', () => {
     const pausedWaste = makeSub({ status: 'paused', satisfaction: 1, usageFrequency: 'rare' });
     expect(isWasteCandidate(cancelingHappy)).toBe(true);
     expect(isWasteCandidate(pausedWaste)).toBe(false);
+  });
+});
+
+describe('calculations: overdue billing dates', () => {
+  const today = new Date(2026, 5, 10); // 2026-06-10 (local)
+
+  it('isOverdueSubscription is true only for active subscriptions past their billing date', () => {
+    expect(isOverdueSubscription(makeSub({ nextBillingDate: '2026-06-09' }), today)).toBe(true);
+    expect(isOverdueSubscription(makeSub({ nextBillingDate: '2026-06-10' }), today)).toBe(false);
+    expect(isOverdueSubscription(makeSub({ nextBillingDate: '2026-07-01' }), today)).toBe(false);
+    for (const status of ['trial', 'canceling', 'paused', 'canceled'] as const) {
+      expect(isOverdueSubscription(makeSub({ status, nextBillingDate: '2026-01-01' }), today)).toBe(false);
+    }
+    expect(isOverdueSubscription(makeSub({ nextBillingDate: 'invalid' }), today)).toBe(false);
+  });
+
+  it('rollForwardBillingDate advances to the first billing date on or after today', () => {
+    expect(rollForwardBillingDate(makeSub({ nextBillingDate: '2026-03-15' }), today)).toBe('2026-06-15');
+    expect(rollForwardBillingDate(makeSub({ nextBillingDate: '2026-05-10' }), today)).toBe('2026-06-10');
+    expect(
+      rollForwardBillingDate(makeSub({ nextBillingDate: '2026-05-01', cycle: 'weekly' }), today)
+    ).toBe('2026-06-12');
+    expect(
+      rollForwardBillingDate(makeSub({ nextBillingDate: '2025-03-01', cycle: 'yearly' }), today)
+    ).toBe('2027-03-01');
+  });
+
+  it('rollForwardBillingDate keeps a month-end anchor across short months', () => {
+    expect(rollForwardBillingDate(makeSub({ nextBillingDate: '2026-01-31' }), today)).toBe('2026-06-30');
+    expect(
+      rollForwardBillingDate(
+        makeSub({ nextBillingDate: '2026-02-28', firstBillingDate: '2026-01-31' }),
+        today
+      )
+    ).toBe('2026-06-30');
+  });
+
+  it('rollForwardBillingDate leaves non-overdue or invalid dates unchanged', () => {
+    expect(rollForwardBillingDate(makeSub({ nextBillingDate: '2026-07-01' }), today)).toBe('2026-07-01');
+    expect(rollForwardBillingDate(makeSub({ nextBillingDate: 'invalid' }), today)).toBe('invalid');
   });
 });

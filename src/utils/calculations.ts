@@ -200,6 +200,40 @@ export function getBillingAnchorDay(
 }
 
 /**
+ * 請求日を過ぎたまま更新されていない契約中サブスクか判定
+ * 無料体験・解約予定・停止・解約済みは課金継続と限らないため対象外
+ */
+export function isOverdueSubscription(
+  sub: Pick<Subscription, 'status' | 'nextBillingDate'>,
+  referenceDate: Date = new Date()
+): boolean {
+  if (sub.status !== 'active') return false;
+  if (!parseDateParts(sub.nextBillingDate)) return false;
+  return getDaysUntilNextBilling(sub.nextBillingDate, referenceDate) < 0;
+}
+
+/**
+ * 過ぎた請求日を、今日以降の直近の請求日まで周期単位で繰り越す
+ * 請求日アンカー（firstBillingDate、なければ現在の請求日の日）を維持する
+ */
+export function rollForwardBillingDate(
+  sub: Pick<Subscription, 'nextBillingDate' | 'cycle' | 'firstBillingDate'>,
+  referenceDate: Date = new Date()
+): string {
+  const parts = parseDateParts(sub.nextBillingDate);
+  if (!parts) return sub.nextBillingDate;
+
+  const anchorDay = getBillingAnchorDay(sub) ?? parts.day;
+  let date = sub.nextBillingDate;
+  // 週次で約20年分を上限にして無限ループを防ぐ
+  for (let guard = 0; guard < 1000; guard++) {
+    if (getDaysUntilNextBilling(date, referenceDate) >= 0) break;
+    date = advanceBillingDate(date, sub.cycle, anchorDay);
+  }
+  return date;
+}
+
+/**
  * 無駄サブスク判定 (断捨離候補・解約推奨判定)
  */
 export interface WasteRiskAssessment {
