@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -41,14 +41,14 @@ jobs:
         run: npm run build
 
       - name: Upload GitHub Pages artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist
 
   deploy:
-    # lint・テスト・ビルドが通った master のみ公開する
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    # lint・テスト・ビルドが通った main のみ公開する
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build-and-test
     runs-on: ubuntu-latest
     permissions:
