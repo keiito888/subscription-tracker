@@ -1,0 +1,78 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Subscription } from '../../types/subscription';
+import { Dashboard } from '../Dashboard';
+
+function makeSub(overrides: Partial<Subscription> = {}): Subscription {
+  return {
+    id: 'sub-1',
+    name: 'Test Service',
+    price: 1000,
+    currency: 'JPY',
+    cycle: 'monthly',
+    category: 'software',
+    status: 'active',
+    nextBillingDate: '2026-06-20',
+    paymentMethod: '楽天カード',
+    usageFrequency: 'daily',
+    satisfaction: 5,
+    notifyDaysBefore: 3,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('Dashboard', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 10, 12, 0, 0)); // 2026-06-10 local
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('aggregates JPY and USD subscriptions in JPY and displays exchange rate notice', () => {
+    const subs: Subscription[] = [
+      makeSub({ id: 'jpy', name: 'Netflix', price: 1000, currency: 'JPY', cycle: 'monthly' }),
+      makeSub({ id: 'usd', name: 'Claude Pro', price: 20, currency: 'USD', cycle: 'monthly' }), // 3,000 JPY
+      makeSub({ id: 'canceled', name: 'Old App', price: 5000, status: 'canceled' }),
+    ];
+
+    render(<Dashboard subscriptions={subs} onOpenWasteModal={vi.fn()} />);
+
+    const monthlyCard = screen.getByText('月額換算 合計').closest('div')!.parentElement!;
+    expect(within(monthlyCard).getByText('¥4,000')).toBeInTheDocument();
+    const yearlyCard = screen.getByText('年間総支出 予測').closest('div')!.parentElement!;
+    expect(within(yearlyCard).getByText('¥48,000')).toBeInTheDocument();
+    expect(within(yearlyCard).getByText('¥4,000')).toBeInTheDocument();
+    expect(screen.getByText(/1 USD = ¥150/)).toBeInTheDocument();
+  });
+
+  it('shows overdue banner and invokes onRollForwardOverdue on click', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    const onRollForwardOverdue = vi.fn();
+
+    const subs: Subscription[] = [
+      makeSub({ id: 'old', name: '期限切れサービス', nextBillingDate: '2020-01-01', status: 'active' }),
+      makeSub({ id: 'paused', name: '停止中サービス', nextBillingDate: '2020-01-01', status: 'paused' }),
+    ];
+
+    render(
+      <Dashboard
+        subscriptions={subs}
+        onOpenWasteModal={vi.fn()}
+        onRollForwardOverdue={onRollForwardOverdue}
+      />
+    );
+
+    expect(screen.getByText(/請求日を過ぎたままのサブスクが 1 件あります/)).toBeInTheDocument();
+    expect(screen.getByText('期限切れサービス')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '次回請求日へ一括更新' }));
+    expect(onRollForwardOverdue).toHaveBeenCalledTimes(1);
+  });
+});

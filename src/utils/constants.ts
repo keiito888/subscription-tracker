@@ -75,11 +75,11 @@ export const CATEGORIES: Record<Category, CategoryInfo> = {
   },
 };
 
-export const CYCLE_LABELS: Record<BillingCycle, { label: string; short: string; monthsFactor: number }> = {
-  monthly: { label: '月払い (月額)', short: '月', monthsFactor: 1 },
-  yearly: { label: '年払い (年額)', short: '年', monthsFactor: 12 },
-  quarterly: { label: '3ヶ月ごと (四半期)', short: '3ヶ月', monthsFactor: 3 },
-  weekly: { label: '週払い (週額)', short: '週', monthsFactor: 0.23 },
+export const CYCLE_LABELS: Record<BillingCycle, { label: string; short: string }> = {
+  monthly: { label: '月払い (月額)', short: '月' },
+  yearly: { label: '年払い (年額)', short: '年' },
+  quarterly: { label: '3ヶ月ごと (四半期)', short: '3ヶ月' },
+  weekly: { label: '週払い (週額)', short: '週' },
 };
 
 // 参考為替レート (1通貨あたり円)
@@ -97,11 +97,11 @@ export const STATUS_LABELS: Record<SubscriptionStatus, { label: string; color: s
   canceled: { label: '解約済', color: '#9ca3af', badgeClass: 'bg-slate-100 text-slate-500 border-slate-200 line-through' },
 };
 
-export const FREQUENCY_LABELS: Record<UsageFrequency, { label: string; score: number }> = {
-  daily: { label: 'ほぼ毎日', score: 4 },
-  weekly: { label: '週に数回', score: 3 },
-  monthly: { label: '月に数回', score: 2 },
-  rare: { label: 'ほとんど使っていない', score: 1 },
+export const FREQUENCY_LABELS: Record<UsageFrequency, { label: string }> = {
+  daily: { label: 'ほぼ毎日' },
+  weekly: { label: '週に数回' },
+  monthly: { label: '月に数回' },
+  rare: { label: 'ほとんど使っていない' },
 };
 
 // 代表的なサービスの既知データベース（自動補完用）
