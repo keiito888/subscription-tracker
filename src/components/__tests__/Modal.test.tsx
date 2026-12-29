@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Modal } from '../Modal';
@@ -60,5 +61,30 @@ describe('Modal', () => {
     expect(document.body.style.overflow).toBe('hidden');
     unmount();
     expect(document.body.style.overflow).toBe('auto');
+  });
+
+  it('uses items-start overlay with my-auto dialog and respects initialFocusRef', () => {
+    const TestHost = () => {
+      const inputRef = useRef<HTMLInputElement>(null);
+      return (
+        <Modal
+          isOpen={true}
+          onClose={vi.fn()}
+          labelledBy="focus-modal-title"
+          initialFocusRef={inputRef}
+        >
+          <h2 id="focus-modal-title">フォーカス検証</h2>
+          <button type="button">閉じる</button>
+          <input ref={inputRef} type="text" aria-label="先頭入力" />
+        </Modal>
+      );
+    };
+
+    render(<TestHost />);
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.parentElement).toHaveClass('items-start');
+    expect(dialog).toHaveClass('my-auto');
+    expect(screen.getByLabelText('先頭入力')).toHaveFocus();
   });
 });

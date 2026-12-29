@@ -5,8 +5,15 @@ interface ModalProps {
   onClose: () => void;
   labelledBy: string;
   maxWidthClass?: string;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }
+
+const FORM_CONTROL_SELECTOR = [
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+].join(', ');
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -22,14 +29,20 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   labelledBy,
   maxWidthClass = 'max-w-xl',
+  initialFocusRef,
   children,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const initialFocusRefHolder = useRef(initialFocusRef);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    initialFocusRefHolder.current = initialFocusRef;
+  }, [initialFocusRef]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,11 +51,17 @@ export const Modal: React.FC<ModalProps> = ({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // 初期フォーカスをダイアログ内へ移動
+    // 初期フォーカスをダイアログ内へ移動（指定要素→フォーム入力欄→先頭フォーカス要素）
     const dialogEl = dialogRef.current;
     if (dialogEl) {
+      const explicitTarget = initialFocusRefHolder.current?.current;
+      const firstFormControl = dialogEl.querySelector<HTMLElement>(FORM_CONTROL_SELECTOR);
       const focusables = dialogEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) {
+      if (explicitTarget && dialogEl.contains(explicitTarget)) {
+        explicitTarget.focus();
+      } else if (firstFormControl) {
+        firstFormControl.focus();
+      } else if (focusables.length > 0) {
         focusables[0].focus();
       } else {
         dialogEl.focus();
@@ -90,7 +109,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -103,7 +122,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`bg-white rounded-3xl ${maxWidthClass} w-full p-6 shadow-2xl border border-slate-100 my-8 outline-none`}
+        className={`bg-white rounded-3xl ${maxWidthClass} w-full p-6 shadow-2xl border border-slate-100 my-auto outline-none`}
       >
         {children}
       </div>

@@ -12,7 +12,7 @@ import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS, KNOWN_SERVIC
 import type { KnownServicePreset } from '../utils/constants';
 import { addMonthsClamped, formatLocalDate } from '../utils/calculations';
 import { generateSubscriptionId, getSafeHttpUrl } from '../utils/storage';
-import { X, Sparkles, Star } from 'lucide-react';
+import { X, Sparkles, Star, AlertCircle } from 'lucide-react';
 import { Modal } from './Modal';
 
 interface SubscriptionModalProps {
@@ -58,7 +58,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   // 入力サジェスト候補
   const [suggestions, setSuggestions] = useState<KnownServicePreset[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [formError, setFormError] = useState('');
   const suggestContainerRef = useRef<HTMLDivElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!showSuggestions) return;
@@ -78,6 +80,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setName(val);
+    setFormError('');
 
     if (val.trim().length >= 1) {
       const filtered = KNOWN_SERVICES.filter(
@@ -97,27 +100,41 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const handleSelectPreset = (preset: KnownServicePreset) => {
     setName(preset.name);
     setCategory(preset.category);
+    setCurrency('JPY');
     if (preset.defaultPrice) setPrice(preset.defaultPrice);
     if (preset.defaultCycle) setCycle(preset.defaultCycle);
-    if (preset.cancelUrl) setCancelUrl(preset.cancelUrl);
-    if (preset.cancelNote) setCancelProcedureNote(preset.cancelNote);
+    setCancelUrl(preset.cancelUrl ?? '');
+    setCancelProcedureNote(preset.cancelNote ?? '');
     setShowSuggestions(false);
+    setFormError('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFormError('サービス名を入力してください。');
+      return;
+    }
+
+    const numericPrice = typeof price === 'number' ? price : Number(price);
+    if (price === '' || !Number.isFinite(numericPrice) || numericPrice < 0) {
+      setFormError('金額は 0 以上の数値を入力してください。');
+      return;
+    }
 
     const trimmedUrl = cancelUrl.trim();
     const safeCancelUrl = trimmedUrl ? getSafeHttpUrl(trimmedUrl) : undefined;
     if (trimmedUrl && !safeCancelUrl) {
+      setFormError('解約ページURLは http:// または https:// で始まる有効なURLを入力してください。');
       return;
     }
+
+    setFormError('');
 
     const subData: Subscription = {
       id: subscriptionToEdit ? subscriptionToEdit.id : generateSubscriptionId('sub'),
       name: name.trim(),
-      price: typeof price === 'number' ? price : 0,
+      price: numericPrice,
       currency,
       cycle,
       category,
@@ -149,6 +166,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       onClose={onClose}
       labelledBy="sub-modal-title"
       maxWidthClass="max-w-2xl"
+      initialFocusRef={nameInputRef}
     >
       {/* モーダルヘッダー */}
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -172,12 +190,23 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
       {/* フォーム */}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        {formError && (
+          <div
+            role="alert"
+            className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
         {/* サービス名 (サジェスト付き) */}
         <div className="relative" ref={suggestContainerRef}>
           <label htmlFor="sub-name" className="block text-xs font-bold text-slate-700 mb-1">
             サービス名 <span className="text-rose-500">*</span>
           </label>
           <input
+            ref={nameInputRef}
             id="sub-name"
             type="text"
             required
@@ -239,7 +268,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               min="0"
               step="any"
               value={price}
-              onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
+              onChange={(e) => {
+                setPrice(e.target.value === '' ? '' : Number(e.target.value));
+                setFormError('');
+              }}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
@@ -438,7 +470,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               title="http:// または https:// で始まるURLを入力してください"
               placeholder="https://..."
               value={cancelUrl}
-              onChange={(e) => setCancelUrl(e.target.value)}
+              onChange={(e) => {
+                setCancelUrl(e.target.value);
+                setFormError('');
+              }}
               className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>

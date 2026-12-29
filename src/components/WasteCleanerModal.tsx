@@ -36,6 +36,11 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 }) => {
   const [justCanceledIds, setJustCanceledIds] = useState<string[]>([]);
 
+  const handleClose = useCallback(() => {
+    setJustCanceledIds([]);
+    onClose();
+  }, [onClose]);
+
   // 解約完了ハンドラ (紙吹雪エフェクト発火！)
   const handleMarkCanceled = useCallback(
     (sub: Subscription) => {
@@ -43,6 +48,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
+        disableForReducedMotion: true,
       });
 
       setJustCanceledIds((prev) => [...prev, sub.id]);
@@ -85,13 +91,13 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
   const totalMonthlyPotential = wasteList.reduce((acc, item) => acc + item.monthlyJpy, 0);
   const totalYearlyPotential = wasteList.reduce((acc, item) => acc + item.yearlyJpy, 0);
 
-  // 今回のセッションで解約達成した金額 (JPY換算ベース)
+  // 今回のセッションで解約達成した金額 (現在も解約済のサブスクのみ JPY換算ベース)
   const savedAnnualSoFar = subscriptions
-    .filter((s) => justCanceledIds.includes(s.id))
+    .filter((s) => s.status === 'canceled' && justCanceledIds.includes(s.id))
     .reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} labelledBy="waste-modal-title" maxWidthClass="max-w-2xl">
+    <Modal isOpen={isOpen} onClose={handleClose} labelledBy="waste-modal-title" maxWidthClass="max-w-2xl">
       {/* ヘッダー */}
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div className="flex items-center gap-2">
@@ -109,7 +115,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           aria-label="閉じる"
           className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
         >
@@ -283,7 +289,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
         <div className="pt-4 border-t border-slate-100 mt-4 text-right">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="px-5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
           >
             完了
