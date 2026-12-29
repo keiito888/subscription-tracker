@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Subscription } from '../../types/subscription';
 import {
   getExportableCalendarSubscriptions,
@@ -6,6 +6,11 @@ import {
   foldIcsLine,
   generateGoogleCalendarUrl,
   generateIcsContent,
+  getBrowserNotificationPermission,
+  showBrowserNotification,
+  hasNotifiedToday,
+  markNotifiedToday,
+  LAST_NOTIFICATION_DATE_KEY,
 } from '../calendar';
 
 function makeSub(overrides: Partial<Subscription> = {}): Subscription {
@@ -101,5 +106,48 @@ describe('calendar: Google Calendar URL & .ics generation', () => {
     expect(unfolded).toContain('Webから解約\\; 毎月締切あり\\, 注意');
     expect(unfolded).not.toContain('javascript:');
     expect(unfolded).not.toContain('UID:c-');
+  });
+});
+
+describe('calendar: browser notification helpers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('returns unsupported and false without throwing when Notification API is absent', () => {
+    const original = (window as unknown as { Notification?: unknown }).Notification;
+    delete (window as unknown as { Notification?: unknown }).Notification;
+
+    expect(getBrowserNotificationPermission()).toBe('unsupported');
+    expect(showBrowserNotification('test')).toBe(false);
+
+    if (original !== undefined) {
+      Object.defineProperty(window, 'Notification', { value: original, configurable: true });
+    }
+  });
+
+  it('catches constructor errors from new Notification and returns false', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    class ThrowingNotification {
+      static permission: NotificationPermission = 'granted';
+      constructor() {
+        throw new TypeError('Illegal constructor');
+      }
+    }
+    vi.stubGlobal('Notification', ThrowingNotification);
+
+    expect(getBrowserNotificationPermission()).toBe('granted');
+    expect(showBrowserNotification('test')).toBe(false);
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('tracks notification date to prevent duplicate same-day alerts', () => {
+    expect(hasNotifiedToday('2026-06-10')).toBe(false);
+    markNotifiedToday('2026-06-10');
+    expect(localStorage.getItem(LAST_NOTIFICATION_DATE_KEY)).toBe('2026-06-10');
+    expect(hasNotifiedToday('2026-06-10')).toBe(true);
+    expect(hasNotifiedToday('2026-06-11')).toBe(false);
   });
 });

@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import type { Subscription } from '../types/subscription';
 import {
   downloadIcsFile,
+  getBrowserNotificationPermission,
   getExportableCalendarSubscriptions,
   requestNotificationPermission,
+  showBrowserNotification,
 } from '../utils/calendar';
+import type { BrowserNotificationPermission } from '../utils/calendar';
 import {
   X,
   Calendar,
@@ -26,17 +29,19 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   onClose,
   subscriptions,
 }) => {
-  const [hasNotifPermission, setHasNotifPermission] = useState<boolean>(
-    'Notification' in window && Notification.permission === 'granted'
-  );
+  const [, setPermTick] = useState(0);
+  const notifPermission: BrowserNotificationPermission = isOpen
+    ? getBrowserNotificationPermission()
+    : 'unsupported';
 
   const exportableSubs = getExportableCalendarSubscriptions(subscriptions);
 
   const handleRequestNotif = async () => {
-    const granted = await requestNotificationPermission();
-    setHasNotifPermission(granted);
-    if (granted) {
-      new Notification('SubTrack 通知有効化', {
+    await requestNotificationPermission();
+    const latest = getBrowserNotificationPermission();
+    setPermTick((n) => n + 1);
+    if (latest === 'granted') {
+      showBrowserNotification('SubTrack 通知有効化', {
         body: 'サブスクの更新日前に通知を受け取れるようになりました。',
       });
     }
@@ -118,12 +123,23 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
               <Bell className="w-5 h-5 text-amber-600" />
               <span className="text-sm font-bold text-slate-900">ブラウザ通知</span>
             </div>
-            {hasNotifPermission ? (
+            {notifPermission === 'granted' && (
               <span className="text-xs text-emerald-700 font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-4 h-4" />
                 有効化済み
               </span>
-            ) : (
+            )}
+            {notifPermission === 'denied' && (
+              <span className="text-xs text-rose-700 font-bold bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg">
+                ブロック中
+              </span>
+            )}
+            {notifPermission === 'unsupported' && (
+              <span className="text-xs text-slate-600 font-bold bg-slate-200 px-2 py-0.5 rounded-lg">
+                非対応
+              </span>
+            )}
+            {notifPermission === 'default' && (
               <button
                 type="button"
                 onClick={handleRequestNotif}
@@ -134,7 +150,11 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            ブラウザ通知を許可すると、アプリを開いた際に更新間近のサブスクがある場合にデスクトップ通知を表示します。
+            {notifPermission === 'denied'
+              ? 'ブラウザの設定で通知がブロックされています。サイト設定から通知を許可してください。'
+              : notifPermission === 'unsupported'
+              ? 'お使いのブラウザ環境ではデスクトップ通知を利用できません。カレンダー連携（.ics / Google カレンダー）をご利用ください。'
+              : 'ブラウザ通知を許可すると、アプリを開いた際に更新間近のサブスクがある場合にデスクトップ通知を表示します。'}
           </p>
         </div>
       </div>

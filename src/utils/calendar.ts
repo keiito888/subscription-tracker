@@ -1,5 +1,5 @@
 import type { Subscription } from '../types/subscription';
-import { addDaysToDateStr, formatCurrency } from './calculations';
+import { addDaysToDateStr, formatCurrency, formatLocalDate } from './calculations';
 import { getSafeHttpUrl } from './storage';
 
 /**
@@ -152,16 +152,76 @@ export function downloadIcsFile(subscriptions: Subscription[], filename = 'subsc
   URL.revokeObjectURL(url);
 }
 
+export type BrowserNotificationPermission = NotificationPermission | 'unsupported';
+
+export const LAST_NOTIFICATION_DATE_KEY = 'subtrack_last_notification_date_v1';
+
+/**
+ * 現在のブラウザ通知権限を取得（非対応環境では 'unsupported'）
+ */
+export function getBrowserNotificationPermission(): BrowserNotificationPermission {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
+
+/**
+ * 安全にブラウザ通知を表示（例外を捕捉して成否を返す）
+ */
+export function showBrowserNotification(title: string, options?: NotificationOptions): boolean {
+  if (getBrowserNotificationPermission() !== 'granted') {
+    return false;
+  }
+  try {
+    new Notification(title, options);
+    return true;
+  } catch (e) {
+    console.error('Failed to show browser notification:', e);
+    return false;
+  }
+}
+
+/**
+ * 本日すでに更新通知を表示済みか判定
+ */
+export function hasNotifiedToday(todayStr: string = formatLocalDate(new Date())): boolean {
+  try {
+    return localStorage.getItem(LAST_NOTIFICATION_DATE_KEY) === todayStr;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 本日の更新通知済みフラグを記録
+ */
+export function markNotifiedToday(todayStr: string = formatLocalDate(new Date())): void {
+  try {
+    localStorage.setItem(LAST_NOTIFICATION_DATE_KEY, todayStr);
+  } catch {
+    // ストレージ書き込み不可環境では抑止のみスキップ
+  }
+}
+
 /**
  * ブラウザ通知リクエスト
  */
 export async function requestNotificationPermission(): Promise<boolean> {
-  if (!('Notification' in window)) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     return false;
   }
   if (Notification.permission === 'granted') {
     return true;
   }
-  const result = await Notification.requestPermission();
-  return result === 'granted';
+  if (Notification.permission === 'denied') {
+    return false;
+  }
+  try {
+    const result = await Notification.requestPermission();
+    return result === 'granted';
+  } catch (e) {
+    console.error('Failed to request notification permission:', e);
+    return false;
+  }
 }

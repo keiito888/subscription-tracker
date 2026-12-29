@@ -7,11 +7,18 @@ import {
   saveSubscriptions,
 } from './utils/storage';
 import {
+  formatLocalDate,
   isUpcomingSubscription,
   isWasteCandidate,
   isOverdueSubscription,
   rollForwardBillingDate,
 } from './utils/calculations';
+import {
+  getBrowserNotificationPermission,
+  hasNotifiedToday,
+  markNotifiedToday,
+  showBrowserNotification,
+} from './utils/calendar';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { SubscriptionList } from './components/SubscriptionList';
@@ -58,17 +65,22 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // 初回マウント時の更新間近通知チェック
+  // 初回マウント時の更新間近通知チェック（同日重複を抑止）
   useEffect(() => {
-    if ('Notification' in window && Notification.permission === 'granted') {
-      const urgent = initialLoad.subscriptions.filter((s) =>
-        isUpcomingSubscription(s, Math.max(0, s.notifyDaysBefore ?? 3))
-      );
+    if (getBrowserNotificationPermission() !== 'granted') return;
+    const todayStr = formatLocalDate(new Date());
+    if (hasNotifiedToday(todayStr)) return;
 
-      if (urgent.length > 0) {
-        new Notification('【SubTrack】更新間近のサブスクがあります', {
-          body: `${urgent.map((u) => u.name).join('、')} の請求・更新が間近です。確認してください。`,
-        });
+    const urgent = initialLoad.subscriptions.filter((s) =>
+      isUpcomingSubscription(s, Math.max(0, s.notifyDaysBefore ?? 3))
+    );
+
+    if (urgent.length > 0) {
+      const shown = showBrowserNotification('【SubTrack】更新間近のサブスクがあります', {
+        body: `${urgent.map((u) => u.name).join('、')} の請求・更新が間近です。確認してください。`,
+      });
+      if (shown) {
+        markNotifiedToday(todayStr);
       }
     }
   }, [initialLoad.subscriptions]);

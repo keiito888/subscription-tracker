@@ -3,6 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../App';
 import { STORAGE_KEY, CORRUPTED_BACKUP_KEY } from '../../utils/storage';
+import { formatLocalDate } from '../../utils/calculations';
 
 describe('App persistence and multi-tab sync', () => {
   beforeEach(() => {
@@ -10,6 +11,7 @@ describe('App persistence and multi-tab sync', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     localStorage.clear();
   });
@@ -101,5 +103,41 @@ describe('App persistence and multi-tab sync', () => {
 
     expect(screen.getByText('合計 1 件登録')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: 'Other Tab Service' })).toBeInTheDocument();
+  });
+
+  it('fires browser notification only once per day when mounted with upcoming subscriptions', () => {
+    const mockNotification = vi.fn();
+    Object.defineProperty(mockNotification, 'permission', { value: 'granted' });
+    vi.stubGlobal('Notification', mockNotification);
+
+    const today = formatLocalDate(new Date());
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'urgent-1',
+          name: 'Urgent App',
+          price: 980,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'video',
+          status: 'active',
+          nextBillingDate: today,
+          paymentMethod: 'Card',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    );
+
+    const { unmount } = render(<App />);
+    expect(mockNotification).toHaveBeenCalledTimes(1);
+    unmount();
+
+    render(<App />);
+    expect(mockNotification).toHaveBeenCalledTimes(1);
   });
 });
