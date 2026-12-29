@@ -113,6 +113,23 @@ export interface KnownServicePreset {
   defaultCycle?: BillingCycle;
   cancelUrl?: string;
   cancelNote?: string;
+  /** 複数ブランドをまとめた汎用グループ（クレンジング時に元のサービス名を維持） */
+  isGenericGroup?: boolean;
+  /** 同一明細名で複数サブスクが課金される決済元（金額ごとに分離） */
+  splitByAmount?: boolean;
+}
+
+/**
+ * サービス名・明細内容から既知サービスプリセットを検索
+ */
+export function findKnownServicePreset(name: string): KnownServicePreset | undefined {
+  const lower = name.trim().toLowerCase();
+  if (!lower) return undefined;
+  return KNOWN_SERVICES.find(
+    (p) =>
+      p.name.toLowerCase() === lower ||
+      p.keywords.some((kw) => lower.includes(kw.toLowerCase()))
+  );
 }
 
 export const KNOWN_SERVICES: KnownServicePreset[] = [
@@ -153,13 +170,14 @@ export const KNOWN_SERVICES: KnownServicePreset[] = [
     cancelNote: 'Apple経由契約の場合はiOSの「サブスクリプション」から解約が必要。',
   },
   {
-    keywords: ['apple.com/bill', 'apple combill', 'icloud', 'apple one', 'itunes'],
+    keywords: ['apple.com/bill', 'apple combill', 'apple com bill', 'apple services', 'icloud', 'apple one', 'itunes'],
     name: 'Apple Services (iCloud / Apple One)',
     category: 'software',
     defaultPrice: 1200,
     defaultCycle: 'monthly',
     cancelUrl: 'https://support.apple.com/ja-jp/HT202039',
     cancelNote: 'iPhone設定アプリ → 一番上の名前 → 「サブスクリプション」から解約。',
+    splitByAmount: true,
   },
   {
     keywords: ['chatgpt', 'openai'],
@@ -240,6 +258,7 @@ export const KNOWN_SERVICES: KnownServicePreset[] = [
     defaultPrice: 2970,
     defaultCycle: 'monthly',
     cancelNote: 'MNP予約番号発行またはマイページより解約手続き。',
+    isGenericGroup: true,
   },
   {
     keywords: ['chocozap', 'チョコザップ', 'anytime', 'エニタイム'],
@@ -248,6 +267,7 @@ export const KNOWN_SERVICES: KnownServicePreset[] = [
     defaultPrice: 3278,
     defaultCycle: 'monthly',
     cancelNote: '解約締日（毎月10日など）を過ぎると翌月末解約になる規約に注意。',
+    isGenericGroup: true,
   },
   {
     keywords: ['kindle unlimited', 'キンドル'],

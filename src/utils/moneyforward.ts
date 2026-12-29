@@ -1,6 +1,12 @@
 import type { MoneyForwardRecord, DetectedCandidate, Category, BillingCycle } from '../types/subscription';
-import { KNOWN_SERVICES } from './constants';
-import { advanceBillingDate, formatLocalDate, parseDateParts } from './calculations';
+import type { KnownServicePreset } from './constants';
+import { findKnownServicePreset } from './constants';
+import {
+  advanceBillingDate,
+  formatLocalDate,
+  parseDateParts,
+  rollForwardBillingDate,
+} from './calculations';
 import { generateSubscriptionId } from './storage';
 
 /**
@@ -91,7 +97,7 @@ export function parseMoneyForwardCsv(csvText: string): MoneyForwardRecord[] {
   }
 
   if (headerIndex === -1) {
-    headerIndex = 0; // 見つからない場合は1行目
+    return [];
   }
 
   const header = rows[headerIndex].map((h) => h.replace(/["\s\uFEFF]/g, ''));
@@ -106,14 +112,21 @@ export function parseMoneyForwardCsv(csvText: string): MoneyForwardRecord[] {
   const transferIdx = header.findIndex((h) => h.includes('振替'));
   const idIdx = header.findIndex((h) => h.includes('ID') || h.includes('id'));
 
+  if (dateIdx < 0 || contentIdx < 0 || amountIdx < 0) {
+    return [];
+  }
+
   const records: MoneyForwardRecord[] = [];
 
   for (let i = headerIndex + 1; i < rows.length; i++) {
     const row = rows[i];
     if (row.length < 3) continue;
 
-    const rawAmountStr = (amountIdx >= 0 ? row[amountIdx] : '').replace(/[,円]/g, '');
-    const amountVal = parseFloat(rawAmountStr) || 0;
+    const rawAmountStr = (row[amountIdx] ?? '')
+      .replace(/[−－ー]/g, '-')
+      .replace(/[,円¥￥\s]/g, '');
+    const parsedAmount = parseFloat(rawAmountStr);
+    const amountVal = Number.isFinite(parsedAmount) ? parsedAmount : 0;
 
     const record: MoneyForwardRecord = {
       isTarget: isTargetIdx >= 0 ? row[isTargetIdx] === '1' || row[isTargetIdx] === '対象' : true,
@@ -149,12 +162,10 @@ export function cleanServiceName(rawName: string): string {
     .replace(/\s+\d{6,}.*$/, '') // 末尾の注文番号や長い数字を除去
     .trim();
 
-  // 既知のキーワードマッチング
-  const lower = cleaned.toLowerCase();
-  for (const preset of KNOWN_SERVICES) {
-    if (preset.keywords.some((kw) => lower.includes(kw.toLowerCase()))) {
-      return preset.name;
-    }
+  // 既知のキーワードマッチング（汎用グループは元のサービス名を保持）
+  const preset = findKnownServicePreset(cleaned);
+  if (preset && !preset.isGenericGroup) {
+    return preset.name;
   }
 
   return cleaned;
@@ -164,6 +175,49 @@ function getRecordUtcTimestamp(dateStr: string): number {
   const parts = parseDateParts(dateStr);
   if (!parts) return 0;
   return Date.UTC(parts.year, parts.month - 1, parts.day);
+}
+
+function classifyIntervalDays(diffDays: number): { cycle: BillingCycle; score: number } | null {
+  if (diffDays >= 6 && diffDays <= 8) return { cycle: 'weekly', score: 25 };
+  if (diffDays >= 25 && diffDays <= 35) return { cycle: 'monthly', score: 30 };
+  if (diffDays >= 80 && diffDays <= 105) return { cycle: 'quarterly', score: 30 };
+  if (diffDays >= 340 && diffDays <= 390) return { cycle: 'yearly', score: 30 };
+  return null;
+}
+
+function detectCycleFromIntervals(
+  sortedEntries: { timestamp: number }[]
+): { cycle: BillingCycle; score: number } | null {
+  const counts = new Map<BillingCycle, { count: number; score: number; firstSeen: number }>();
+  let order = 0;
+
+  for (let i = 0; i < sortedEntries.length - 1; i++) {
+    const newer = sortedEntries[i].timestamp;
+    const older = sortedEntries[i + 1].timestamp;
+    if (newer <= 0 || older <= 0) continue;
+    const diffDays = Math.round((newer - older) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) continue;
+
+    const classified = classifyIntervalDays(diffDays);
+    if (!classified) continue;
+
+    const existing = counts.get(classified.cycle);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(classified.cycle, { count: 1, score: classified.score, firstSeen: order });
+    }
+    order++;
+  }
+
+  let best: { cycle: BillingCycle; count: number; score: number; firstSeen: number } | null = null;
+  for (const [cycle, info] of counts.entries()) {
+    if (!best || info.count > best.count || (info.count === best.count && info.firstSeen < best.firstSeen)) {
+      best = { cycle, ...info };
+    }
+  }
+
+  return best ? { cycle: best.cycle, score: best.score } : null;
 }
 
 /**
@@ -185,6 +239,7 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
     string,
     {
       cleanName: string;
+      preset?: KnownServicePreset;
       entries: {
         record: MoneyForwardRecord;
         absAmount: number;
@@ -198,7 +253,10 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
   for (const r of expenseRecords) {
     const absAmount = Math.abs(r.amount);
     const cleanName = cleanServiceName(r.content);
-    const groupKey = cleanName.toLowerCase();
+    const preset = findKnownServicePreset(r.content) ?? findKnownServicePreset(cleanName);
+    const groupKey = preset?.splitByAmount
+      ? `${cleanName.toLowerCase()}::${absAmount}`
+      : cleanName.toLowerCase();
     const parts = parseDateParts(r.date);
     const normalizedDate = parts
       ? formatLocalDate(new Date(parts.year, parts.month - 1, parts.day))
@@ -208,9 +266,12 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
     if (!groups[groupKey]) {
       groups[groupKey] = {
         cleanName,
+        preset,
         entries: [],
         institutions: [],
       };
+    } else if (!groups[groupKey].preset && preset) {
+      groups[groupKey].preset = preset;
     }
 
     groups[groupKey].entries.push({
@@ -226,7 +287,7 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
 
   const candidates: DetectedCandidate[] = [];
 
-  for (const [key, group] of Object.entries(groups)) {
+  for (const group of Object.values(groups)) {
     // レコード全体を日付の新しい順（降順）でソートして金額と日付の対応を維持する
     const sortedEntries = [...group.entries].sort((a, b) => b.timestamp - a.timestamp);
     const sortedDates = sortedEntries.map((e) => e.normalizedDate);
@@ -236,46 +297,27 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
     const latestAmount = mostRecentEntry?.absAmount ?? 0;
 
     // 既知サービスかチェック
-    const matchedPreset = KNOWN_SERVICES.find((p) =>
-      p.keywords.some(
-        (kw) =>
-          key.includes(kw.toLowerCase()) ||
-          group.cleanName.toLowerCase().includes(kw.toLowerCase())
-      )
-    );
+    const matchedPreset = group.preset ?? findKnownServicePreset(group.cleanName);
 
     let cycle: BillingCycle = matchedPreset?.defaultCycle || 'monthly';
     let similarityScore = 0;
     let suggestedCategory: Category = matchedPreset?.category || 'other';
+    let hasPeriodicInterval = false;
 
     // 既知のサブスクなら一発で高スコア
     if (matchedPreset) {
       similarityScore += 70;
     }
 
-    // 出現回数による判定
+    // 出現回数・周期による判定
     if (sortedEntries.length >= 2) {
       similarityScore += 25;
 
-      // 日付間隔を検証
-      if (sortedEntries[0].timestamp > 0 && sortedEntries[1].timestamp > 0) {
-        const diffDays = Math.abs(
-          Math.round((sortedEntries[0].timestamp - sortedEntries[1].timestamp) / (1000 * 60 * 60 * 24))
-        );
-
-        if (diffDays >= 6 && diffDays <= 8) {
-          cycle = 'weekly';
-          similarityScore += 25;
-        } else if (diffDays >= 25 && diffDays <= 35) {
-          cycle = 'monthly';
-          similarityScore += 30;
-        } else if (diffDays >= 80 && diffDays <= 105) {
-          cycle = 'quarterly';
-          similarityScore += 30;
-        } else if (diffDays >= 340 && diffDays <= 390) {
-          cycle = 'yearly';
-          similarityScore += 30;
-        }
+      const intervalMatch = detectCycleFromIntervals(sortedEntries);
+      if (intervalMatch) {
+        cycle = intervalMatch.cycle;
+        similarityScore += intervalMatch.score;
+        hasPeriodicInterval = true;
       }
 
       // 金額の一致チェック
@@ -300,26 +342,20 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
       }
     }
 
-    // サブスク候補基準：既知サービス または スコア45以上 または 2回以上かつ直近2回同額
-    if (
-      matchedPreset ||
-      similarityScore >= 45 ||
-      (sortedEntries.length >= 2 && sortedAmounts[0] === sortedAmounts[1])
-    ) {
+    // サブスク候補基準：既知サービス または 周期性ありかつスコア45以上
+    if (matchedPreset || (hasPeriodicInterval && similarityScore >= 45)) {
       // 次回請求予定日を推定 (最新の日付 + 1周期、過去日の場合は今日以降まで繰り越し)
       let nextEstimatedDate = '';
       if (mostRecentDate) {
         const parts = parseDateParts(mostRecentDate);
         if (parts) {
           const baseDateStr = formatLocalDate(new Date(parts.year, parts.month - 1, parts.day));
-          const todayStr = formatLocalDate(new Date());
-          let candidateDate = advanceBillingDate(baseDateStr, cycle, parts.day);
-          let guard = 0;
-          while (candidateDate < todayStr && guard < 120) {
-            candidateDate = advanceBillingDate(candidateDate, cycle, parts.day);
-            guard++;
-          }
-          nextEstimatedDate = candidateDate;
+          const firstNext = advanceBillingDate(baseDateStr, cycle, parts.day);
+          nextEstimatedDate = rollForwardBillingDate({
+            nextBillingDate: firstNext,
+            cycle,
+            firstBillingDate: baseDateStr,
+          });
         }
       }
 

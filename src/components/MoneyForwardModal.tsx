@@ -6,7 +6,7 @@ import {
   detectSubscriptionsFromMF,
   getSampleMoneyForwardCsv,
 } from '../utils/moneyforward';
-import { KNOWN_SERVICES, CYCLE_LABELS } from '../utils/constants';
+import { findKnownServicePreset, CYCLE_LABELS } from '../utils/constants';
 import { formatCurrency } from '../utils/calculations';
 import { generateSubscriptionId } from '../utils/storage';
 import {
@@ -177,11 +177,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
       .filter((c) => selectedIds.has(c.id))
       .map((c) => {
         // 既知プリセットから解約URL等を補完
-        const preset = KNOWN_SERVICES.find(
-          (p) =>
-            p.name.toLowerCase() === c.name.toLowerCase() ||
-            p.keywords.some((kw) => c.name.toLowerCase().includes(kw.toLowerCase()))
-        );
+        const preset = findKnownServicePreset(c.name);
 
         return {
           id: generateSubscriptionId('sub-mf'),

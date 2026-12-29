@@ -62,7 +62,7 @@ describe('moneyforward: cleanServiceName', () => {
     expect(cleanServiceName('株式会社 テストジム 123456789')).toBe('テストジム');
     expect(cleanServiceName('NETFLIX.COM')).toBe('Netflix');
     expect(cleanServiceName('OPENAI *CHATGPT SUBSCRIPTION')).toBe('ChatGPT Plus');
-    expect(cleanServiceName('APPLE COM BILL')).toBe('Apple Services');
+    expect(cleanServiceName('APPLE COM BILL')).toBe('Apple Services (iCloud / Apple One)');
     expect(cleanServiceName('GOOGLE *WORKSPACE 9876543')).toBe('Google WORKSPACE');
   });
 });
@@ -145,8 +145,58 @@ describe('moneyforward: detectSubscriptionsFromMF', () => {
     expect(names).toContain('Netflix');
     expect(names).toContain('Spotify Premium');
     expect(names).toContain('ChatGPT Plus');
-    expect(names).toContain('ジム・フィットネス');
+    expect(names).toContain('Apple Services (iCloud / Apple One)');
+    expect(names).toContain('チョコザップ 会費');
     expect(names).not.toContain('セブンイレブン 渋谷店');
     expect(names).not.toContain('スターバックスコーヒー');
+
+    const byName = Object.fromEntries(detected.map((d) => [d.name, d]));
+    expect(byName['Apple Services (iCloud / Apple One)']?.suggestedCategory).toBe('software');
+    expect(byName['チョコザップ 会費']?.suggestedCategory).toBe('fitness');
+  });
+
+  it('splits Apple billing records by amount and keeps generic carrier brand names separate', () => {
+    const records: MoneyForwardRecord[] = [
+      makeRecord({ id: 'a1', date: '2026/01/10', content: 'APPLE COM BILL', amount: -130 }),
+      makeRecord({ id: 'a2', date: '2026/02/10', content: 'APPLE COM BILL', amount: -130 }),
+      makeRecord({ id: 'a3', date: '2026/01/20', content: 'APPLE COM BILL', amount: -1080 }),
+      makeRecord({ id: 'a4', date: '2026/02/20', content: 'APPLE COM BILL', amount: -1080 }),
+      makeRecord({ id: 'c1', date: '2026/01/05', content: 'ahamo 利用料', amount: -2970 }),
+      makeRecord({ id: 'c2', date: '2026/02/05', content: 'ahamo 利用料', amount: -2970 }),
+      makeRecord({ id: 'c3', date: '2026/01/12', content: 'povo2.0', amount: -990 }),
+      makeRecord({ id: 'c4', date: '2026/02/12', content: 'povo2.0', amount: -990 }),
+    ];
+
+    const detected = detectSubscriptionsFromMF(records);
+    const appleItems = detected.filter((d) => d.name === 'Apple Services (iCloud / Apple One)');
+    expect(appleItems).toHaveLength(2);
+    expect(appleItems.map((d) => d.amount).sort((a, b) => a - b)).toEqual([130, 1080]);
+    expect(appleItems.every((d) => d.suggestedCategory === 'software')).toBe(true);
+
+    const ahamo = detected.find((d) => d.name === 'ahamo 利用料');
+    const povo = detected.find((d) => d.name === 'povo2.0');
+    expect(ahamo?.suggestedCategory).toBe('communication');
+    expect(povo?.suggestedCategory).toBe('communication');
+  });
+
+  it('does not falsely detect repeated same-amount non-periodic cafe purchases', () => {
+    const records: MoneyForwardRecord[] = [
+      makeRecord({ id: 's1', date: '2026/03/01', content: 'スターバックスコーヒー', amount: -590 }),
+      makeRecord({ id: 's2', date: '2026/03/04', content: 'スターバックスコーヒー', amount: -590 }),
+    ];
+
+    expect(detectSubscriptionsFromMF(records)).toHaveLength(0);
+  });
+
+  it('returns empty array when required CSV headers are missing and parses currency/fullwidth minus symbols', () => {
+    expect(parseMoneyForwardCsv('col1,col2,col3\n1,2,3')).toEqual([]);
+
+    const csv = [
+      '"日付","内容","金額（円）"',
+      '"2026/03/01","テストサービス","−¥1,500"',
+    ].join('\r\n');
+    const records = parseMoneyForwardCsv(csv);
+    expect(records).toHaveLength(1);
+    expect(records[0].amount).toBe(-1500);
   });
 });
