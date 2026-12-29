@@ -8,9 +8,59 @@ import type {
   Currency,
 } from '../types/subscription';
 import { formatLocalDate, parseDateParts } from './calculations';
+import { DEFAULT_EXCHANGE_RATES } from './constants';
 
 export const STORAGE_KEY = 'subtrack_subscriptions_v1';
 export const CORRUPTED_BACKUP_KEY = 'subtrack_subscriptions_corrupted_backup_v1';
+export const EXCHANGE_RATES_STORAGE_KEY = 'subtrack_exchange_rates_v1';
+
+/**
+ * 為替レート設定を検証・正規化（JPY は常に 1、USD/EUR は 0超〜10000以下）
+ */
+export function sanitizeExchangeRates(raw: unknown): Record<Currency, number> {
+  const result: Record<Currency, number> = { ...DEFAULT_EXCHANGE_RATES };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return result;
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const key of ['USD', 'EUR'] as const) {
+    const val = typeof obj[key] === 'number' ? obj[key] : Number(obj[key]);
+    if (Number.isFinite(val) && val > 0 && val <= 10000) {
+      result[key] = val;
+    }
+  }
+  result.JPY = 1;
+  return result;
+}
+
+/**
+ * 為替レート設定を localStorage から読み込み
+ */
+export function loadExchangeRates(): Record<Currency, number> {
+  try {
+    const raw = localStorage.getItem(EXCHANGE_RATES_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_EXCHANGE_RATES };
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeExchangeRates(parsed);
+  } catch (e) {
+    console.error('Failed to load exchange rates from localStorage:', e);
+    return { ...DEFAULT_EXCHANGE_RATES };
+  }
+}
+
+/**
+ * 為替レート設定を localStorage へ保存（成功時は true、失敗時は false）
+ */
+export function saveExchangeRates(rates: Record<Currency, number>): boolean {
+  try {
+    const sanitized = sanitizeExchangeRates(rates);
+    localStorage.setItem(EXCHANGE_RATES_STORAGE_KEY, JSON.stringify(sanitized));
+    return true;
+  } catch (e) {
+    console.error('Failed to save exchange rates to localStorage:', e);
+    return false;
+  }
+}
 
 /**
  * 一意なIDを生成（crypto.randomUUID を優先）

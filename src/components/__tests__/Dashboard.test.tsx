@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Subscription } from '../../types/subscription';
+import { DEFAULT_EXCHANGE_RATES } from '../../utils/constants';
 import { Dashboard } from '../Dashboard';
 
 function makeSub(overrides: Partial<Subscription> = {}): Subscription {
@@ -85,5 +86,38 @@ describe('Dashboard', () => {
 
     expect(screen.getByText(/最速: Today App \(本日更新！\)/)).toBeInTheDocument();
     expect(screen.queryByText(/あと0日/)).not.toBeInTheDocument();
+  });
+
+  it('applies custom exchange rates and lets users edit or reset them', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    const onUpdateExchangeRates = vi.fn();
+    const subs: Subscription[] = [
+      makeSub({ id: 'usd', name: 'Claude Pro', price: 20, currency: 'USD', cycle: 'monthly' }),
+    ];
+
+    render(
+      <Dashboard
+        subscriptions={subs}
+        exchangeRates={{ JPY: 1, USD: 160, EUR: 170 }}
+        onUpdateExchangeRates={onUpdateExchangeRates}
+        onOpenWasteModal={vi.fn()}
+      />
+    );
+
+    const monthlyCard = screen.getByText('月額換算 合計').closest('div')!.parentElement!;
+    expect(within(monthlyCard).getByText('¥3,200')).toBeInTheDocument();
+    expect(screen.getByText(/1 USD = ¥160 \/ 1 EUR = ¥170/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'レート編集' }));
+    const usdInput = screen.getByLabelText('USD円換算レート');
+    await user.clear(usdInput);
+    await user.type(usdInput, '155');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(onUpdateExchangeRates).toHaveBeenCalledWith({ JPY: 1, USD: 155, EUR: 170 });
+
+    await user.click(screen.getByRole('button', { name: 'レート編集' }));
+    await user.click(screen.getByRole('button', { name: '初期値に戻す' }));
+    expect(onUpdateExchangeRates).toHaveBeenCalledWith({ ...DEFAULT_EXCHANGE_RATES });
   });
 });

@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import type { Subscription } from './types/subscription';
+import type { Currency, Subscription } from './types/subscription';
+import { DEFAULT_EXCHANGE_RATES } from './utils/constants';
 import {
   STORAGE_KEY,
+  EXCHANGE_RATES_STORAGE_KEY,
   loadSubscriptionsWithStatus,
   parseSubscriptionsBackup,
   saveSubscriptions,
+  loadExchangeRates,
+  saveExchangeRates,
+  sanitizeExchangeRates,
 } from './utils/storage';
 import {
   formatLocalDate,
@@ -39,6 +44,9 @@ interface ToastMessage {
 export const App: React.FC = () => {
   const [initialLoad] = useState(() => loadSubscriptionsWithStatus());
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialLoad.subscriptions);
+  const [exchangeRates, setExchangeRates] = useState<Record<Currency, number>>(() =>
+    loadExchangeRates()
+  );
   const [isDataCorrupted, setIsDataCorrupted] = useState<boolean>(
     initialLoad.status === 'corrupted'
   );
@@ -88,6 +96,20 @@ export const App: React.FC = () => {
   // マルチタブ間の localStorage 更新を同期
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
+      if (event.key === EXCHANGE_RATES_STORAGE_KEY) {
+        if (event.newValue === null) {
+          setExchangeRates({ ...DEFAULT_EXCHANGE_RATES });
+          return;
+        }
+        try {
+          const parsed: unknown = JSON.parse(event.newValue);
+          setExchangeRates(sanitizeExchangeRates(parsed));
+        } catch {
+          // 不正なJSONは無視
+        }
+        return;
+      }
+
       if (event.key !== STORAGE_KEY) return;
       if (event.newValue === null) {
         subscriptionsRef.current = [];
@@ -217,8 +239,25 @@ export const App: React.FC = () => {
     setIsAddEditOpen(true);
   };
 
+  const handleUpdateExchangeRates = useCallback(
+    (nextRates: Record<Currency, number>) => {
+      const sanitized = sanitizeExchangeRates(nextRates);
+      setExchangeRates(sanitized);
+      const saved = saveExchangeRates(sanitized);
+      if (!saved) {
+        showToast(
+          '為替レートの保存に失敗しました。ブラウザの保存容量やプライベートモード設定を確認してください。',
+          'error'
+        );
+      } else {
+        showToast(`為替レートを更新しました（1 USD = ¥${sanitized.USD} / 1 EUR = ¥${sanitized.EUR}）。`);
+      }
+    },
+    [showToast]
+  );
+
   // 無駄サブスク（断捨離推奨）件数
-  const wasteCount = subscriptions.filter((s) => isWasteCandidate(s)).length;
+  const wasteCount = subscriptions.filter((s) => isWasteCandidate(s, exchangeRates)).length;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
@@ -259,6 +298,8 @@ export const App: React.FC = () => {
         {/* ダッシュボード */}
         <Dashboard
           subscriptions={subscriptions}
+          exchangeRates={exchangeRates}
+          onUpdateExchangeRates={handleUpdateExchangeRates}
           onOpenWasteModal={() => setIsWasteOpen(true)}
           onSelectSubscription={handleOpenEdit}
           onRollForwardOverdue={() => setIsRollForwardConfirmOpen(true)}
@@ -277,6 +318,7 @@ export const App: React.FC = () => {
 
           <SubscriptionList
             subscriptions={subscriptions}
+            exchangeRates={exchangeRates}
             onEdit={handleOpenEdit}
             onDelete={handleDeleteSubscription}
             onUpdate={handleUpdateSingle}
@@ -345,6 +387,7 @@ export const App: React.FC = () => {
         isOpen={isWasteOpen}
         onClose={() => setIsWasteOpen(false)}
         subscriptions={subscriptions}
+        exchangeRates={exchangeRates}
         onUpdateSubscription={handleUpdateSingle}
       />
 

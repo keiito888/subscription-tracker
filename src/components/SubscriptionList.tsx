@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import type { Subscription, Category } from '../types/subscription';
+import type { Subscription, Category, Currency } from '../types/subscription';
 import { SubscriptionCard } from './SubscriptionCard';
 import {
   getMonthlyEquivalentJpy,
@@ -8,11 +8,12 @@ import {
   isUpcomingSubscription,
   isWasteCandidate,
 } from '../utils/calculations';
-import { CATEGORIES } from '../utils/constants';
+import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
 import { Search, Plus, Sparkles, AlertCircle } from 'lucide-react';
 
 interface SubscriptionListProps {
   subscriptions: Subscription[];
+  exchangeRates?: Record<Currency, number>;
   onEdit: (sub: Subscription) => void;
   onDelete: (id: string) => void;
   onUpdate: (sub: Subscription) => void;
@@ -24,6 +25,7 @@ type SortOption = 'date_asc' | 'date_desc' | 'price_desc' | 'price_asc' | 'satis
 
 export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   subscriptions,
+  exchangeRates = DEFAULT_EXCHANGE_RATES,
   onEdit,
   onDelete,
   onUpdate,
@@ -51,7 +53,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
       if (isUpcomingSubscription(s, 7)) {
         upcoming++;
       }
-      if (isWasteCandidate(s)) {
+      if (isWasteCandidate(s, exchangeRates)) {
         waste++;
       }
       if (s.status === 'trial') {
@@ -59,7 +61,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
       }
     }
     return { all: subscriptions.length, upcoming, waste, trial, active, inactive };
-  }, [subscriptions]);
+  }, [subscriptions, exchangeRates]);
 
   // フィルタリング & ソート
   const filteredSubscriptions = useMemo(() => {
@@ -78,7 +80,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
         if (activeTab === 'upcoming') {
           if (!isUpcomingSubscription(sub, 7)) return false;
         } else if (activeTab === 'waste') {
-          if (!isWasteCandidate(sub)) return false;
+          if (!isWasteCandidate(sub, exchangeRates)) return false;
         } else if (activeTab === 'trial') {
           if (sub.status !== 'trial') return false;
         } else if (activeTab === 'active') {
@@ -109,9 +111,9 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             return getDaysUntilNextBilling(b.nextBillingDate) - getDaysUntilNextBilling(a.nextBillingDate);
           }
           case 'price_desc':
-            return getMonthlyEquivalentJpy(b) - getMonthlyEquivalentJpy(a);
+            return getMonthlyEquivalentJpy(b, exchangeRates) - getMonthlyEquivalentJpy(a, exchangeRates);
           case 'price_asc':
-            return getMonthlyEquivalentJpy(a) - getMonthlyEquivalentJpy(b);
+            return getMonthlyEquivalentJpy(a, exchangeRates) - getMonthlyEquivalentJpy(b, exchangeRates);
           case 'satisfaction_asc':
             return a.satisfaction - b.satisfaction;
           case 'name':
@@ -120,7 +122,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             return 0;
         }
       });
-  }, [subscriptions, searchQuery, activeTab, selectedCategory, sortBy]);
+  }, [subscriptions, searchQuery, activeTab, selectedCategory, sortBy, exchangeRates]);
 
   return (
     <div className="space-y-4">
@@ -253,6 +255,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             <SubscriptionCard
               key={sub.id}
               subscription={sub}
+              exchangeRates={exchangeRates}
               onEdit={onEdit}
               onDelete={onDelete}
               onUpdate={onUpdate}

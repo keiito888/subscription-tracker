@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import type { Subscription } from '../types/subscription';
+import type { Currency, Subscription } from '../types/subscription';
+import { DEFAULT_EXCHANGE_RATES } from '../utils/constants';
 import {
   assessWasteRisk,
   getMonthlyEquivalent,
@@ -25,6 +26,7 @@ interface WasteCleanerModalProps {
   isOpen: boolean;
   onClose: () => void;
   subscriptions: Subscription[];
+  exchangeRates?: Record<Currency, number>;
   onUpdateSubscription: (sub: Subscription) => void;
 }
 
@@ -32,6 +34,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
   isOpen,
   onClose,
   subscriptions,
+  exchangeRates = DEFAULT_EXCHANGE_RATES,
   onUpdateSubscription,
 }) => {
   const [justCanceledIds, setJustCanceledIds] = useState<string[]>([]);
@@ -75,14 +78,14 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
 
   // 断捨離候補アイテム抽出
   const wasteList = subscriptions
-    .filter((s) => isWasteCandidate(s))
+    .filter((s) => isWasteCandidate(s, exchangeRates))
     .map((s) => ({
       sub: s,
-      assessment: assessWasteRisk(s),
+      assessment: assessWasteRisk(s, exchangeRates),
       monthly: getMonthlyEquivalent(s),
       yearly: getYearlyEquivalent(s),
-      monthlyJpy: getMonthlyEquivalentJpy(s),
-      yearlyJpy: getYearlyEquivalentJpy(s),
+      monthlyJpy: getMonthlyEquivalentJpy(s, exchangeRates),
+      yearlyJpy: getYearlyEquivalentJpy(s, exchangeRates),
       daysLeft: getDaysUntilNextBilling(s.nextBillingDate),
     }))
     .sort((a, b) => b.assessment.score - a.assessment.score);
@@ -94,7 +97,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
   // 今回のセッションで解約達成した金額 (現在も解約済のサブスクのみ JPY換算ベース)
   const savedAnnualSoFar = subscriptions
     .filter((s) => s.status === 'canceled' && justCanceledIds.includes(s.id))
-    .reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
+    .reduce((acc, s) => acc + getYearlyEquivalentJpy(s, exchangeRates), 0);
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} labelledBy="waste-modal-title" maxWidthClass="max-w-2xl">

@@ -1,7 +1,9 @@
 import React from 'react';
-import type { Subscription } from '../types/subscription';
+import type { Currency, Subscription } from '../types/subscription';
 import {
   getMonthlyEquivalent,
+  getMonthlyEquivalentJpy,
+  toJpyEquivalent,
   formatCurrency,
   getDaysUntilNextBilling,
   advanceBillingDate,
@@ -9,7 +11,13 @@ import {
   assessWasteRisk,
   isActiveSubscription,
 } from '../utils/calculations';
-import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS } from '../utils/constants';
+import {
+  CATEGORIES,
+  CYCLE_LABELS,
+  STATUS_LABELS,
+  FREQUENCY_LABELS,
+  DEFAULT_EXCHANGE_RATES,
+} from '../utils/constants';
 import { generateGoogleCalendarUrl } from '../utils/calendar';
 import { getSafeHttpUrl } from '../utils/storage';
 import {
@@ -25,6 +33,7 @@ import {
 
 interface SubscriptionCardProps {
   subscription: Subscription;
+  exchangeRates?: Record<Currency, number>;
   onEdit: (sub: Subscription) => void;
   onDelete: (id: string) => void;
   onUpdate: (sub: Subscription) => void;
@@ -32,6 +41,7 @@ interface SubscriptionCardProps {
 
 export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
   subscription,
+  exchangeRates = DEFAULT_EXCHANGE_RATES,
   onEdit,
   onDelete,
   onUpdate,
@@ -41,7 +51,9 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
   const statusInfo = STATUS_LABELS[subscription.status] || STATUS_LABELS.active;
   const daysLeft = getDaysUntilNextBilling(subscription.nextBillingDate);
   const monthlyEq = getMonthlyEquivalent(subscription);
-  const wasteRisk = assessWasteRisk(subscription);
+  const monthlyEqJpy = getMonthlyEquivalentJpy(subscription, exchangeRates);
+  const priceJpy = toJpyEquivalent(subscription.price, subscription.currency, exchangeRates);
+  const wasteRisk = assessWasteRisk(subscription, exchangeRates);
   const isInactive = !isActiveSubscription(subscription);
 
   // 次回日付へワンクリックで進める（今月分の支払いが済んだ場合）
@@ -105,6 +117,13 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
               </span>
             )}
           </div>
+          {subscription.currency !== 'JPY' && (
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {subscription.cycle === 'monthly'
+                ? `約${formatCurrency(monthlyEqJpy, 'JPY')} / 月`
+                : `約${formatCurrency(priceJpy, 'JPY')} / ${cycleInfo.short}（月額換算 約${formatCurrency(monthlyEqJpy, 'JPY')}）`}
+            </div>
+          )}
         </div>
 
         {/* 次回更新日とカウントダウン */}

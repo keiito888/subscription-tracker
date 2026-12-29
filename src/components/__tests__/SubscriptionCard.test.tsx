@@ -84,4 +84,24 @@ describe('SubscriptionCard', () => {
     expect(screen.queryByRole('button', { name: /繰り延べる/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Googleカレンダー/ })).not.toBeInTheDocument();
   });
+
+  it('shows JPY equivalent estimate for foreign currency cards following custom rates', () => {
+    render(
+      <SubscriptionCard
+        subscription={makeSub({
+          currency: 'USD',
+          price: 20,
+          cycle: 'monthly',
+          nextBillingDate: '2026-06-20',
+        })}
+        exchangeRates={{ JPY: 1, USD: 160, EUR: 170 }}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('$20')).toBeInTheDocument();
+    expect(screen.getByText('約¥3,200 / 月')).toBeInTheDocument();
+  });
 });

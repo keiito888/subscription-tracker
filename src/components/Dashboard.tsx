@@ -1,4 +1,5 @@
-import type { Subscription } from '../types/subscription';
+import { useState } from 'react';
+import type { Currency, Subscription } from '../types/subscription';
 import {
   getMonthlyEquivalentJpy,
   getYearlyEquivalentJpy,
@@ -14,6 +15,7 @@ import { getSafeHttpUrl } from '../utils/storage';
 import {
   CreditCard,
   AlertTriangle,
+  AlertCircle,
   Calendar,
   ChevronRight,
   ExternalLink,
@@ -23,6 +25,8 @@ import {
 
 interface DashboardProps {
   subscriptions: Subscription[];
+  exchangeRates?: Record<Currency, number>;
+  onUpdateExchangeRates?: (rates: Record<Currency, number>) => void;
   onOpenWasteModal: () => void;
   onSelectSubscription?: (sub: Subscription) => void;
   onRollForwardOverdue?: () => void;
@@ -30,16 +34,23 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({
   subscriptions,
+  exchangeRates = DEFAULT_EXCHANGE_RATES,
+  onUpdateExchangeRates,
   onOpenWasteModal,
   onSelectSubscription,
   onRollForwardOverdue,
 }) => {
+  const [isEditingRates, setIsEditingRates] = useState(false);
+  const [usdInput, setUsdInput] = useState('');
+  const [eurInput, setEurInput] = useState('');
+  const [rateError, setRateError] = useState('');
+
   // アクティブなサブスクのみ集計
   const activeSubs = subscriptions.filter(isActiveSubscription);
 
   const hasForeignCurrency = activeSubs.some((s) => s.currency !== 'JPY');
-  const totalMonthly = activeSubs.reduce((acc, s) => acc + getMonthlyEquivalentJpy(s), 0);
-  const totalYearly = activeSubs.reduce((acc, s) => acc + getYearlyEquivalentJpy(s), 0);
+  const totalMonthly = activeSubs.reduce((acc, s) => acc + getMonthlyEquivalentJpy(s, exchangeRates), 0);
+  const totalYearly = activeSubs.reduce((acc, s) => acc + getYearlyEquivalentJpy(s, exchangeRates), 0);
 
   // 7日以内の更新予定
   const upcomingSubs = activeSubs
@@ -51,17 +62,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const overdueSubs = subscriptions.filter((s) => isOverdueSubscription(s));
 
   // 無駄サブスク（断捨離候補）の集計
-  const wasteItems = activeSubs.filter((s) => isWasteCandidate(s));
+  const wasteItems = activeSubs.filter((s) => isWasteCandidate(s, exchangeRates));
 
   const wasteYearlySavings = wasteItems.reduce(
-    (acc, sub) => acc + getYearlyEquivalentJpy(sub),
+    (acc, sub) => acc + getYearlyEquivalentJpy(sub, exchangeRates),
     0
   );
 
   // カテゴリ別集計 (JPY換算)
   const categoryTotals: Record<string, { total: number; count: number }> = {};
   for (const sub of activeSubs) {
-    const monthly = getMonthlyEquivalentJpy(sub);
+    const monthly = getMonthlyEquivalentJpy(sub, exchangeRates);
     if (!categoryTotals[sub.category]) {
       categoryTotals[sub.category] = { total: 0, count: 0 };
     }
@@ -108,10 +119,115 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
       {hasForeignCurrency && (
-        <div className="text-xs text-slate-500 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-          <span>
-            ※ 外貨建てサブスクは参考レートで円換算して集計しています（1 USD = ¥{DEFAULT_EXCHANGE_RATES.USD} / 1 EUR = ¥{DEFAULT_EXCHANGE_RATES.EUR}）
-          </span>
+        <div className="text-xs text-slate-600 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ※ 外貨建てサブスクは参考レートで円換算して集計しています（1 USD = ¥{exchangeRates.USD} / 1 EUR = ¥{exchangeRates.EUR}）
+            </span>
+            {onUpdateExchangeRates && !isEditingRates && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUsdInput(String(exchangeRates.USD));
+                  setEurInput(String(exchangeRates.EUR));
+                  setRateError('');
+                  setIsEditingRates(true);
+                }}
+                className="text-emerald-700 hover:text-emerald-800 font-semibold underline"
+              >
+                レート編集
+              </button>
+            )}
+          </div>
+          {onUpdateExchangeRates && isEditingRates && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const usd = Number(usdInput);
+                const eur = Number(eurInput);
+                if (
+                  !Number.isFinite(usd) ||
+                  usd <= 0 ||
+                  usd > 10000 ||
+                  !Number.isFinite(eur) ||
+                  eur <= 0 ||
+                  eur > 10000
+                ) {
+                  setRateError('為替レートは 0 より大きく 10000 以下の数値を入力してください。');
+                  return;
+                }
+                setRateError('');
+                onUpdateExchangeRates({ JPY: 1, USD: usd, EUR: eur });
+                setIsEditingRates(false);
+              }}
+              className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200"
+            >
+              <label className="inline-flex items-center gap-1">
+                <span className="font-semibold text-slate-700">1 USD = ¥</span>
+                <input
+                  type="number"
+                  step="any"
+                  aria-label="USD円換算レート"
+                  value={usdInput}
+                  onChange={(e) => {
+                    setUsdInput(e.target.value);
+                    setRateError('');
+                  }}
+                  className="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1">
+                <span className="font-semibold text-slate-700">1 EUR = ¥</span>
+                <input
+                  type="number"
+                  step="any"
+                  aria-label="EUR円換算レート"
+                  value={eurInput}
+                  onChange={(e) => {
+                    setEurInput(e.target.value);
+                    setRateError('');
+                  }}
+                  className="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+                />
+              </label>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              >
+                保存
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRateError('');
+                  onUpdateExchangeRates({ ...DEFAULT_EXCHANGE_RATES });
+                  setIsEditingRates(false);
+                }}
+                className="px-3 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold"
+              >
+                初期値に戻す
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRateError('');
+                  setIsEditingRates(false);
+                }}
+                className="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-200 font-medium"
+              >
+                キャンセル
+              </button>
+              {rateError && (
+                <span
+                  role="alert"
+                  className="w-full flex items-center gap-1 text-rose-700 font-medium"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{rateError}</span>
+                </span>
+              )}
+            </form>
+          )}
         </div>
       )}
       {/* 4分割メイン指標カード */}

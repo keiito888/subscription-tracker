@@ -3,6 +3,7 @@ import type { Subscription } from '../../types/subscription';
 import {
   STORAGE_KEY,
   CORRUPTED_BACKUP_KEY,
+  EXCHANGE_RATES_STORAGE_KEY,
   getSafeHttpUrl,
   sanitizeSubscriptionRecord,
   parseSubscriptionsBackup,
@@ -11,6 +12,9 @@ import {
   loadSubscriptions,
   loadSubscriptionsWithStatus,
   saveSubscriptions,
+  sanitizeExchangeRates,
+  loadExchangeRates,
+  saveExchangeRates,
 } from '../storage';
 
 function createMemoryStorage() {
@@ -193,6 +197,27 @@ describe('storage: localStorage load & save', () => {
     });
 
     expect(saveSubscriptions([])).toBe(false);
+    errorSpy.mockRestore();
+  });
+
+  it('sanitizes, saves, and loads custom exchange rates with fallback for invalid values', () => {
+    expect(sanitizeExchangeRates({ USD: 155.5, EUR: -10, JPY: 99 })).toEqual({
+      JPY: 1,
+      USD: 155.5,
+      EUR: 165,
+    });
+    expect(sanitizeExchangeRates({ USD: Number.NaN, EUR: 99999 })).toEqual({
+      JPY: 1,
+      USD: 150,
+      EUR: 165,
+    });
+
+    expect(saveExchangeRates({ JPY: 1, USD: 160, EUR: 175 })).toBe(true);
+    expect(loadExchangeRates()).toEqual({ JPY: 1, USD: 160, EUR: 175 });
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem(EXCHANGE_RATES_STORAGE_KEY, '{invalid');
+    expect(loadExchangeRates()).toEqual({ JPY: 1, USD: 150, EUR: 165 });
     errorSpy.mockRestore();
   });
 });
