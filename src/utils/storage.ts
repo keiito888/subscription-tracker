@@ -9,7 +9,18 @@ import type {
 } from '../types/subscription';
 import { formatLocalDate, parseDateParts } from './calculations';
 
-const STORAGE_KEY = 'subtrack_subscriptions_v1';
+export const STORAGE_KEY = 'subtrack_subscriptions_v1';
+export const CORRUPTED_BACKUP_KEY = 'subtrack_subscriptions_corrupted_backup_v1';
+
+/**
+ * 一意なIDを生成（crypto.randomUUID を優先）
+ */
+export function generateSubscriptionId(prefix = 'sub'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 const VALID_CYCLES: ReadonlySet<BillingCycle> = new Set([
   'monthly',
@@ -129,7 +140,7 @@ export function sanitizeSubscriptionRecord(raw: unknown): Subscription | null {
   const id =
     typeof obj.id === 'string' && obj.id.trim().length > 0
       ? obj.id.trim()
-      : `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      : generateSubscriptionId();
 
   return {
     id,
@@ -170,12 +181,18 @@ export function parseSubscriptionsBackup(
   }
 
   const valid: Subscription[] = [];
+  const seenIds = new Set<string>();
   let skippedCount = 0;
 
   for (const item of raw) {
     const sanitized = sanitizeSubscriptionRecord(item);
     if (sanitized) {
-      valid.push(sanitized);
+      let uniqueId = sanitized.id;
+      while (seenIds.has(uniqueId)) {
+        uniqueId = generateSubscriptionId();
+      }
+      seenIds.add(uniqueId);
+      valid.push(uniqueId === sanitized.id ? sanitized : { ...sanitized, id: uniqueId });
     } else {
       skippedCount++;
     }
@@ -383,40 +400,70 @@ export function getInitialSampleData(): Subscription[] {
   ];
 }
 
+export interface LoadSubscriptionsResult {
+  subscriptions: Subscription[];
+  status: 'loaded' | 'initialized' | 'corrupted';
+}
+
+function backupCorruptedRawData(raw: string): void {
+  try {
+    localStorage.setItem(CORRUPTED_BACKUP_KEY, raw);
+  } catch (e) {
+    console.error('Failed to backup corrupted subscriptions data:', e);
+  }
+}
+
 /**
- * サブスク一覧読み込み
+ * サブスク一覧読み込み（読み込み状態付き）
  */
-export function loadSubscriptions(): Subscription[] {
+export function loadSubscriptionsWithStatus(): LoadSubscriptionsResult {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const initial = getInitialSampleData();
       saveSubscriptions(initial);
-      return initial;
+      return { subscriptions: initial, status: 'initialized' };
     }
-    const parsed: unknown = JSON.parse(raw);
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      console.error('Failed to parse subscriptions JSON from localStorage:', e);
+      backupCorruptedRawData(raw);
+      return { subscriptions: getInitialSampleData(), status: 'corrupted' };
+    }
+
     const result = parseSubscriptionsBackup(parsed);
-    if (!result) {
-      return getInitialSampleData();
+    if (!result || (Array.isArray(parsed) && parsed.length > 0 && result.valid.length === 0)) {
+      backupCorruptedRawData(raw);
+      return { subscriptions: getInitialSampleData(), status: 'corrupted' };
     }
-    if (Array.isArray(parsed) && parsed.length > 0 && result.valid.length === 0) {
-      return getInitialSampleData();
-    }
-    return result.valid;
+
+    return { subscriptions: result.valid, status: 'loaded' };
   } catch (e) {
     console.error('Failed to load subscriptions from localStorage:', e);
-    return getInitialSampleData();
+    return { subscriptions: getInitialSampleData(), status: 'corrupted' };
   }
 }
 
 /**
- * サブスク一覧保存
+ * サブスク一覧読み込み
  */
-export function saveSubscriptions(subscriptions: Subscription[]): void {
+export function loadSubscriptions(): Subscription[] {
+  return loadSubscriptionsWithStatus().subscriptions;
+}
+
+/**
+ * サブスク一覧保存（成功時は true、失敗時は false）
+ */
+export function saveSubscriptions(subscriptions: Subscription[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(subscriptions));
+    return true;
   } catch (e) {
     console.error('Failed to save subscriptions to localStorage:', e);
+    return false;
   }
 }
 

@@ -11,7 +11,7 @@ import type {
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS, KNOWN_SERVICES } from '../utils/constants';
 import type { KnownServicePreset } from '../utils/constants';
 import { addMonthsClamped, formatLocalDate } from '../utils/calculations';
-import { getSafeHttpUrl } from '../utils/storage';
+import { generateSubscriptionId, getSafeHttpUrl } from '../utils/storage';
 import { X, Sparkles, Star } from 'lucide-react';
 import { Modal } from './Modal';
 
@@ -115,12 +115,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     }
 
     const subData: Subscription = {
-      id:
-        subscriptionToEdit
-          ? subscriptionToEdit.id
-          : typeof crypto !== 'undefined' && 'randomUUID' in crypto
-          ? `sub-${crypto.randomUUID()}`
-          : `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: subscriptionToEdit ? subscriptionToEdit.id : generateSubscriptionId('sub'),
       name: name.trim(),
       price: typeof price === 'number' ? price : 0,
       currency,

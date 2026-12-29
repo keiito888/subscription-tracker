@@ -8,6 +8,7 @@ import {
 } from '../utils/moneyforward';
 import { KNOWN_SERVICES, CYCLE_LABELS } from '../utils/constants';
 import { formatCurrency } from '../utils/calculations';
+import { generateSubscriptionId } from '../utils/storage';
 import {
   X,
   Upload,
@@ -183,7 +184,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
         );
 
         return {
-          id: `sub-mf-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          id: generateSubscriptionId('sub-mf'),
           name: c.name,
           price: c.amount,
           currency: 'JPY',

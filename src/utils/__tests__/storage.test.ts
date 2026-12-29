@@ -1,12 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Subscription } from '../../types/subscription';
 import {
+  STORAGE_KEY,
+  CORRUPTED_BACKUP_KEY,
   getSafeHttpUrl,
   sanitizeSubscriptionRecord,
   parseSubscriptionsBackup,
   escapeCsvCell,
   buildSubscriptionsCsv,
   loadSubscriptions,
+  loadSubscriptionsWithStatus,
   saveSubscriptions,
 } from '../storage';
 
@@ -85,6 +88,19 @@ describe('storage: URL sanitization & backup validation', () => {
     expect(result?.valid).toHaveLength(1);
     expect(result?.skippedCount).toBe(2);
   });
+
+  it('regenerates unique IDs when duplicate IDs appear in a backup array', () => {
+    const result = parseSubscriptionsBackup([
+      { id: 'dup-id', name: 'Service A', price: 500, nextBillingDate: '2026-06-01' },
+      { id: 'dup-id', name: 'Service B', price: 1000, nextBillingDate: '2026-06-02' },
+    ]);
+
+    expect(result).not.toBeNull();
+    expect(result?.valid).toHaveLength(2);
+    expect(result?.valid[0].id).toBe('dup-id');
+    expect(result?.valid[1].id).not.toBe('dup-id');
+    expect(new Set(result?.valid.map((s) => s.id)).size).toBe(2);
+  });
 });
 
 describe('storage: CSV export & formula injection protection', () => {
@@ -150,16 +166,33 @@ describe('storage: localStorage load & save', () => {
       },
     ];
 
-    saveSubscriptions(sample);
+    const savedOk = saveSubscriptions(sample);
+    expect(savedOk).toBe(true);
     const loaded = loadSubscriptions();
     expect(loaded).toHaveLength(1);
     expect(loaded[0].name).toBe('Saved Service');
 
-    // Corrupted JSON falls back to initial sample data without throwing
+    // Corrupted JSON is backed up, leaves STORAGE_KEY intact, and returns corrupted status
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    localStorage.setItem('subtrack_subscriptions_v1', '{broken json');
-    const recovered = loadSubscriptions();
-    expect(recovered.length).toBeGreaterThan(0);
+    localStorage.setItem(STORAGE_KEY, '{broken json');
+    const recovered = loadSubscriptionsWithStatus();
+    expect(recovered.status).toBe('corrupted');
+    expect(recovered.subscriptions.length).toBeGreaterThan(0);
+    expect(localStorage.getItem(CORRUPTED_BACKUP_KEY)).toBe('{broken json');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('{broken json');
+    errorSpy.mockRestore();
+  });
+
+  it('returns false when localStorage.setItem throws', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('localStorage', {
+      ...createMemoryStorage(),
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    });
+
+    expect(saveSubscriptions([])).toBe(false);
     errorSpy.mockRestore();
   });
 });

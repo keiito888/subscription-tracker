@@ -1,6 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { Subscription } from './types/subscription';
-import { loadSubscriptions, saveSubscriptions } from './utils/storage';
+import {
+  STORAGE_KEY,
+  loadSubscriptionsWithStatus,
+  parseSubscriptionsBackup,
+  saveSubscriptions,
+} from './utils/storage';
 import {
   isUpcomingSubscription,
   isWasteCandidate,
@@ -25,7 +30,12 @@ interface ToastMessage {
 }
 
 export const App: React.FC = () => {
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>(() => loadSubscriptions());
+  const [initialLoad] = useState(() => loadSubscriptionsWithStatus());
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>(initialLoad.subscriptions);
+  const [isDataCorrupted, setIsDataCorrupted] = useState<boolean>(
+    initialLoad.status === 'corrupted'
+  );
+  const subscriptionsRef = useRef<Subscription[]>(initialLoad.subscriptions);
 
   // モーダル表示状態
   const [isAddEditOpen, setIsAddEditOpen] = useState(false);
@@ -51,8 +61,7 @@ export const App: React.FC = () => {
   // 初回マウント時の更新間近通知チェック
   useEffect(() => {
     if ('Notification' in window && Notification.permission === 'granted') {
-      const loaded = loadSubscriptions();
-      const urgent = loaded.filter((s) =>
+      const urgent = initialLoad.subscriptions.filter((s) =>
         isUpcomingSubscription(s, Math.max(0, s.notifyDaysBefore ?? 3))
       );
 
@@ -62,46 +71,86 @@ export const App: React.FC = () => {
         });
       }
     }
+  }, [initialLoad.subscriptions]);
+
+  // マルチタブ間の localStorage 更新を同期
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      if (event.newValue === null) {
+        subscriptionsRef.current = [];
+        setSubscriptions([]);
+        setIsDataCorrupted(false);
+        return;
+      }
+      try {
+        const parsed: unknown = JSON.parse(event.newValue);
+        const result = parseSubscriptionsBackup(parsed);
+        if (!result) return;
+        subscriptionsRef.current = result.valid;
+        setSubscriptions(result.valid);
+        setIsDataCorrupted(false);
+      } catch {
+        // 他タブから不正なJSONが入った場合は現状態を維持
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  // 変更時にlocalStorage自動保存
-  const updateSubscriptions = (newSubs: Subscription[]) => {
-    setSubscriptions(newSubs);
-    saveSubscriptions(newSubs);
-  };
+  // 変更時にlocalStorage自動保存（関数型更新と保存成否チェック）
+  const applySubscriptionsUpdate = useCallback(
+    (updater: (prev: Subscription[]) => Subscription[], successMessage?: string): boolean => {
+      const next = updater(subscriptionsRef.current);
+      subscriptionsRef.current = next;
+      setSubscriptions(next);
+      const saved = saveSubscriptions(next);
+      if (!saved) {
+        showToast(
+          'データの保存に失敗しました。ブラウザの保存容量やプライベートモード設定を確認してください。',
+          'error'
+        );
+      } else if (successMessage) {
+        showToast(successMessage, 'success');
+      }
+      return saved;
+    },
+    [showToast]
+  );
 
   // 1件追加または更新
   const handleSaveSubscription = (sub: Subscription) => {
-    const exists = subscriptions.some((s) => s.id === sub.id);
-    let updated: Subscription[];
-    if (exists) {
-      updated = subscriptions.map((s) => (s.id === sub.id ? sub : s));
-      showToast(`「${sub.name}」を更新しました。`);
-    } else {
-      updated = [sub, ...subscriptions];
-      showToast(`「${sub.name}」を追加しました。`);
+    let isEdit = false;
+    const saved = applySubscriptionsUpdate((prev) => {
+      isEdit = prev.some((s) => s.id === sub.id);
+      return isEdit ? prev.map((s) => (s.id === sub.id ? sub : s)) : [sub, ...prev];
+    });
+    if (saved) {
+      showToast(isEdit ? `「${sub.name}」を更新しました。` : `「${sub.name}」を追加しました。`);
     }
-    updateSubscriptions(updated);
   };
 
   // 1件更新
   const handleUpdateSingle = (sub: Subscription) => {
-    const updated = subscriptions.map((s) => (s.id === sub.id ? sub : s));
-    updateSubscriptions(updated);
+    applySubscriptionsUpdate((prev) => prev.map((s) => (s.id === sub.id ? sub : s)));
   };
 
   // 1件削除確認モーダルを開く
   const handleDeleteSubscription = (id: string) => {
-    const target = subscriptions.find((s) => s.id === id);
+    const target = subscriptionsRef.current.find((s) => s.id === id);
     if (!target) return;
     setPendingDeleteSub(target);
   };
 
   const handleConfirmDelete = () => {
     if (!pendingDeleteSub) return;
-    const updated = subscriptions.filter((s) => s.id !== pendingDeleteSub.id);
-    updateSubscriptions(updated);
-    showToast(`「${pendingDeleteSub.name}」を削除しました。`);
+    const targetId = pendingDeleteSub.id;
+    const targetName = pendingDeleteSub.name;
+    applySubscriptionsUpdate(
+      (prev) => prev.filter((s) => s.id !== targetId),
+      `「${targetName}」を削除しました。`
+    );
     setPendingDeleteSub(null);
   };
 
@@ -112,7 +161,7 @@ export const App: React.FC = () => {
     const now = new Date();
     const nowIso = now.toISOString();
     let count = 0;
-    const updated = subscriptions.map((s) => {
+    const next = subscriptionsRef.current.map((s) => {
       if (!isOverdueSubscription(s, now)) return s;
       count++;
       return {
@@ -125,20 +174,23 @@ export const App: React.FC = () => {
     });
     setIsRollForwardConfirmOpen(false);
     if (count === 0) return;
-    updateSubscriptions(updated);
-    showToast(`${count}件の次回請求日を更新しました。`);
+    applySubscriptionsUpdate(() => next, `${count}件の次回請求日を更新しました。`);
   };
 
   // マネフォCSVからの一括追加
   const handleImportMoneyForward = (newSubs: Subscription[]) => {
-    const updated = [...newSubs, ...subscriptions];
-    updateSubscriptions(updated);
-    showToast(`${newSubs.length}件のサブスクを取り込みました。`);
+    applySubscriptionsUpdate(
+      (prev) => [...newSubs, ...prev],
+      `${newSubs.length}件のサブスクを取り込みました。`
+    );
   };
 
   // バックアップ復元
   const handleRestore = (restored: Subscription[]) => {
-    updateSubscriptions(restored);
+    const saved = applySubscriptionsUpdate(() => restored);
+    if (saved) {
+      setIsDataCorrupted(false);
+    }
   };
 
   // 編集モーダルを開く
@@ -170,6 +222,28 @@ export const App: React.FC = () => {
 
       {/* メインコンテンツ */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        {isDataCorrupted && (
+          <div
+            role="alert"
+            className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-800"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <p className="leading-relaxed font-medium">
+                保存データの読み込みに失敗したためサンプルデータを表示しています（破損データはブラウザ内に退避済み）。バックアップファイルから復元してください。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsDataCorrupted(false)}
+              aria-label="警告を閉じる"
+              className="p-1 rounded-lg hover:bg-rose-100 transition-colors shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* ダッシュボード */}
         <Dashboard
           subscriptions={subscriptions}

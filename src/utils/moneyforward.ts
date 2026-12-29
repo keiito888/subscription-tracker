@@ -1,6 +1,7 @@
 import type { MoneyForwardRecord, DetectedCandidate, Category, BillingCycle } from '../types/subscription';
 import { KNOWN_SERVICES } from './constants';
 import { advanceBillingDate, formatLocalDate, parseDateParts } from './calculations';
+import { generateSubscriptionId } from './storage';
 
 /**
  * ファイルのエンコーディング (UTF-8 または Shift_JIS) を自動判定してテキストに変換
@@ -323,7 +324,7 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
       }
 
       candidates.push({
-        id: `candidate-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        id: generateSubscriptionId('candidate'),
         name: group.cleanName,
         cleanName: group.cleanName,
         amount: latestAmount,

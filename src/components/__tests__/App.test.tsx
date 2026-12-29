@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../../App';
+import { STORAGE_KEY, CORRUPTED_BACKUP_KEY } from '../../utils/storage';
+
+describe('App persistence and multi-tab sync', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows corruption alert and preserves raw corrupted data when localStorage JSON is broken', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem(STORAGE_KEY, '{corrupted');
+
+    render(<App />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('保存データの読み込みに失敗したため');
+    expect(localStorage.getItem(CORRUPTED_BACKUP_KEY)).toBe('{corrupted');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('{corrupted');
+    errorSpy.mockRestore();
+  });
+
+  it('shows an error toast instead of success toast when saving fails', async () => {
+    const user = userEvent.setup();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'sub-existing',
+          name: 'Existing App',
+          price: 1000,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'software',
+          status: 'active',
+          nextBillingDate: '2027-01-15',
+          paymentMethod: 'Card',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    );
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Existing Appを削除' }));
+    await user.click(screen.getByRole('button', { name: '削除する' }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('データの保存に失敗しました');
+    expect(screen.queryByText(/削除しました。/)).not.toBeInTheDocument();
+    errorSpy.mockRestore();
+  });
+
+  it('syncs subscriptions when another tab dispatches a storage event', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    render(<App />);
+
+    expect(screen.getByText('合計 0 件登録')).toBeInTheDocument();
+
+    const updated = [
+      {
+        id: 'tab-sub-1',
+        name: 'Other Tab Service',
+        price: 1200,
+        currency: 'JPY',
+        cycle: 'monthly',
+        category: 'music',
+        status: 'active',
+        nextBillingDate: '2027-02-01',
+        paymentMethod: 'Card',
+        usageFrequency: 'weekly',
+        satisfaction: 4,
+        notifyDaysBefore: 3,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: STORAGE_KEY,
+          newValue: JSON.stringify(updated),
+        })
+      );
+    });
+
+    expect(screen.getByText('合計 1 件登録')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Other Tab Service' })).toBeInTheDocument();
+  });
+});
