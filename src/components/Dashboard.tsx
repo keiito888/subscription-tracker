@@ -176,7 +176,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="text-xs text-slate-600 mt-2 truncate">
             {upcomingSubs.length > 0 ? (
-              <span>最速: {upcomingSubs[0].sub.name} (あと{upcomingSubs[0].daysLeft}日)</span>
+              <span>
+                最速: {upcomingSubs[0].sub.name} (
+                {upcomingSubs[0].daysLeft === 0 ? '本日更新！' : `あと${upcomingSubs[0].daysLeft}日`})
+              </span>
             ) : (
               <span>直近の更新予定なし</span>
             )}

@@ -7,6 +7,7 @@ import {
   advanceBillingDate,
   getBillingAnchorDay,
   assessWasteRisk,
+  isActiveSubscription,
 } from '../utils/calculations';
 import { CATEGORIES, CYCLE_LABELS, STATUS_LABELS, FREQUENCY_LABELS } from '../utils/constants';
 import { generateGoogleCalendarUrl } from '../utils/calendar';
@@ -41,6 +42,7 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
   const daysLeft = getDaysUntilNextBilling(subscription.nextBillingDate);
   const monthlyEq = getMonthlyEquivalent(subscription);
   const wasteRisk = assessWasteRisk(subscription);
+  const isInactive = !isActiveSubscription(subscription);
 
   // 次回日付へワンクリックで進める（今月分の支払いが済んだ場合）
   const handleAdvanceDate = () => {
@@ -60,15 +62,14 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
   return (
     <div
-      className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md ${
-        wasteRisk.isWaste
-          ? 'border-rose-300 ring-1 ring-rose-200'
-          : daysLeft >= 0 &&
-            daysLeft <= 3 &&
-            subscription.status !== 'canceled' &&
-            subscription.status !== 'paused'
-          ? 'border-amber-300 ring-1 ring-amber-200'
-          : 'border-slate-200/90 hover:border-slate-300'
+      className={`rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-sm hover:shadow-md ${
+        isInactive
+          ? 'bg-slate-50/70 border-slate-200/90'
+          : wasteRisk.isWaste
+          ? 'bg-white border-rose-300 ring-1 ring-rose-200'
+          : daysLeft >= 0 && daysLeft <= 3
+          ? 'bg-white border-amber-300 ring-1 ring-amber-200'
+          : 'bg-white border-slate-200/90 hover:border-slate-300'
       }`}
     >
       <div className="p-5">
@@ -108,30 +109,49 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
 
         {/* 次回更新日とカウントダウン */}
         <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-3 space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">次回請求日:</span>
-            <span className="font-bold text-slate-800">{subscription.nextBillingDate}</span>
-          </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">残り日数:</span>
-            <span
-              className={`font-bold px-1.5 py-0.5 rounded text-[11px] ${
-                daysLeft < 0
-                  ? 'bg-slate-200 text-slate-700'
-                  : daysLeft === 0
-                  ? 'bg-rose-100 text-rose-700 font-extrabold'
-                  : daysLeft <= 3
-                  ? 'bg-amber-100 text-amber-800 font-extrabold'
-                  : 'text-emerald-700 font-semibold'
-              }`}
-            >
-              {daysLeft < 0
-                ? `${Math.abs(daysLeft)}日超過`
-                : daysLeft === 0
-                ? '本日請求！'
-                : `あと ${daysLeft} 日`}
-            </span>
-          </div>
+          {isInactive ? (
+            <>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">
+                  {subscription.status === 'canceled' ? '最終記録日:' : '停止前の請求日:'}
+                </span>
+                <span className="font-bold text-slate-700">{subscription.nextBillingDate}</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">課金状態:</span>
+                <span className="font-semibold text-slate-500 text-[11px]">
+                  {subscription.status === 'canceled' ? '解約済（課金なし）' : '一時停止中（課金停止）'}
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">次回請求日:</span>
+                <span className="font-bold text-slate-800">{subscription.nextBillingDate}</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">残り日数:</span>
+                <span
+                  className={`font-bold px-1.5 py-0.5 rounded text-[11px] ${
+                    daysLeft < 0
+                      ? 'bg-slate-200 text-slate-700'
+                      : daysLeft === 0
+                      ? 'bg-rose-100 text-rose-700 font-extrabold'
+                      : daysLeft <= 3
+                      ? 'bg-amber-100 text-amber-800 font-extrabold'
+                      : 'text-emerald-700 font-semibold'
+                  }`}
+                >
+                  {daysLeft < 0
+                    ? `${Math.abs(daysLeft)}日超過`
+                    : daysLeft === 0
+                    ? '本日請求！'
+                    : `あと ${daysLeft} 日`}
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         {/* 決済方法 & 満足度 & 頻度 */}
@@ -182,7 +202,11 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
       {/* フッターアクションバー */}
       <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-1">
         {/* 解約リンク */}
-        {(() => {
+        {isInactive ? (
+          <span className="text-[11px] text-slate-500 font-medium">
+            {subscription.status === 'canceled' ? '解約済み' : '一時停止中'}
+          </span>
+        ) : (() => {
           const safeCancelUrl = getSafeHttpUrl(subscription.cancelUrl);
           return safeCancelUrl ? (
             <a
@@ -201,28 +225,32 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
         })()}
 
         <div className="flex items-center gap-1">
-          {/* 更新日を次期へ進める */}
-          <button
-            type="button"
-            onClick={handleAdvanceDate}
-            aria-label={`${subscription.name}の次回請求日を1周期先へ繰り延べる`}
-            className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
-            title={`次回請求日を1周期先(${cycleInfo.label})へ繰り延べる`}
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
+          {!isInactive && (
+            <>
+              {/* 更新日を次期へ進める */}
+              <button
+                type="button"
+                onClick={handleAdvanceDate}
+                aria-label={`${subscription.name}の次回請求日を1周期先へ繰り延べる`}
+                className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                title={`次回請求日を1周期先(${cycleInfo.label})へ繰り延べる`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
 
-          {/* Google カレンダーに追加 */}
-          <a
-            href={generateGoogleCalendarUrl(subscription)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${subscription.name}をGoogleカレンダーに追加`}
-            className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
-            title="Googleカレンダーにリマインダー追加"
-          >
-            <CalendarPlus className="w-3.5 h-3.5" />
-          </a>
+              {/* Google カレンダーに追加 */}
+              <a
+                href={generateGoogleCalendarUrl(subscription)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${subscription.name}をGoogleカレンダーに追加`}
+                className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+                title="Googleカレンダーにリマインダー追加"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+              </a>
+            </>
+          )}
 
           {/* 編集 */}
           <button

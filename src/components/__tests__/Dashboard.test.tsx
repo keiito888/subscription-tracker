@@ -75,4 +75,15 @@ describe('Dashboard', () => {
     await user.click(screen.getByRole('button', { name: '次回請求日へ一括更新' }));
     expect(onRollForwardOverdue).toHaveBeenCalledTimes(1);
   });
+
+  it('displays 本日更新！ consistently in the KPI card when daysLeft is 0', () => {
+    const subs: Subscription[] = [
+      makeSub({ id: 'today', name: 'Today App', nextBillingDate: '2026-06-10', status: 'active' }),
+    ];
+
+    render(<Dashboard subscriptions={subs} onOpenWasteModal={vi.fn()} />);
+
+    expect(screen.getByText(/最速: Today App \(本日更新！\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/あと0日/)).not.toBeInTheDocument();
+  });
 });

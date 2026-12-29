@@ -19,7 +19,7 @@ interface SubscriptionListProps {
   onAddNew: () => void;
 }
 
-type FilterTab = 'all' | 'upcoming' | 'waste' | 'trial' | 'active';
+type FilterTab = 'all' | 'upcoming' | 'waste' | 'trial' | 'active' | 'inactive';
 type SortOption = 'date_asc' | 'date_desc' | 'price_desc' | 'price_asc' | 'satisfaction_asc' | 'name';
 
 export const SubscriptionList: React.FC<SubscriptionListProps> = ({
@@ -40,10 +40,13 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
     let waste = 0;
     let trial = 0;
     let active = 0;
+    let inactive = 0;
 
     for (const s of subscriptions) {
       if (isActiveSubscription(s)) {
         active++;
+      } else {
+        inactive++;
       }
       if (isUpcomingSubscription(s, 7)) {
         upcoming++;
@@ -55,7 +58,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
         trial++;
       }
     }
-    return { all: subscriptions.length, upcoming, waste, trial, active };
+    return { all: subscriptions.length, upcoming, waste, trial, active, inactive };
   }, [subscriptions]);
 
   // フィルタリング & ソート
@@ -80,6 +83,8 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
           if (sub.status !== 'trial') return false;
         } else if (activeTab === 'active') {
           if (!isActiveSubscription(sub)) return false;
+        } else if (activeTab === 'inactive') {
+          if (isActiveSubscription(sub)) return false;
         }
 
         // カテゴリフィルター
@@ -91,10 +96,18 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
       })
       .sort((a, b) => {
         switch (sortBy) {
-          case 'date_asc':
+          case 'date_asc': {
+            const aActive = isActiveSubscription(a);
+            const bActive = isActiveSubscription(b);
+            if (aActive !== bActive) return aActive ? -1 : 1;
             return getDaysUntilNextBilling(a.nextBillingDate) - getDaysUntilNextBilling(b.nextBillingDate);
-          case 'date_desc':
+          }
+          case 'date_desc': {
+            const aActive = isActiveSubscription(a);
+            const bActive = isActiveSubscription(b);
+            if (aActive !== bActive) return aActive ? -1 : 1;
             return getDaysUntilNextBilling(b.nextBillingDate) - getDaysUntilNextBilling(a.nextBillingDate);
+          }
           case 'price_desc':
             return getMonthlyEquivalentJpy(b) - getMonthlyEquivalentJpy(a);
           case 'price_asc':
@@ -218,7 +231,17 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            契約中のみ ({counts.active})
+            課金中 ({counts.active})
+          </button>
+          <button
+            onClick={() => setActiveTab('inactive')}
+            className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
+              activeTab === 'inactive'
+                ? 'bg-slate-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            解約済・停止中 ({counts.inactive})
           </button>
         </div>
       </div>

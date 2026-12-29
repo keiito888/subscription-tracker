@@ -89,4 +89,43 @@ describe('SubscriptionList', () => {
     const headings = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
     expect(headings).toEqual(['USD Plan', 'Mid JPY', 'Cheap JPY']);
   });
+
+  it('places canceled and paused subscriptions after active ones in date sorts and filters by tab', async () => {
+    const user = userEvent.setup();
+    const subs: Subscription[] = [
+      makeSub({ id: 'c', name: 'Old Canceled', status: 'canceled', nextBillingDate: '2025-01-01' }),
+      makeSub({ id: 'a1', name: 'Active Soon', status: 'active', nextBillingDate: '2026-06-12' }),
+      makeSub({ id: 'p', name: 'Paused App', status: 'paused', nextBillingDate: '2025-03-01' }),
+      makeSub({ id: 'a2', name: 'Active Later', status: 'trial', nextBillingDate: '2026-06-25' }),
+    ];
+
+    render(
+      <SubscriptionList
+        subscriptions={subs}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+        onAddNew={vi.fn()}
+      />
+    );
+
+    const ascHeadings = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    expect(ascHeadings).toEqual(['Active Soon', 'Active Later', 'Old Canceled', 'Paused App']);
+
+    await user.selectOptions(screen.getByLabelText('並び順'), 'date_desc');
+    const descHeadings = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    expect(descHeadings).toEqual(['Active Later', 'Active Soon', 'Paused App', 'Old Canceled']);
+
+    await user.click(screen.getByRole('button', { name: '課金中 (2)' }));
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Active Later',
+      'Active Soon',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: '解約済・停止中 (2)' }));
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Paused App',
+      'Old Canceled',
+    ]);
+  });
 });
