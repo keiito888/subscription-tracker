@@ -23,7 +23,7 @@ interface BackupModalProps {
   isOpen: boolean;
   onClose: () => void;
   subscriptions: Subscription[];
-  onRestore: (subs: Subscription[]) => void;
+  onRestore: (subs: Subscription[]) => boolean | void;
   onNotify: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -66,7 +66,10 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           return;
         }
 
-        onRestore(result.valid);
+        const saved = onRestore(result.valid);
+        if (saved === false) {
+          return;
+        }
         const msg =
           result.skippedCount > 0
             ? `${result.valid.length}件のデータを復元しました（不正な ${result.skippedCount}件はスキップされました）。`
@@ -83,11 +86,19 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
   const handleExecuteConfirm = () => {
     if (confirmAction === 'reset-sample') {
-      onRestore(getInitialSampleData());
+      const saved = onRestore(getInitialSampleData());
+      if (saved === false) {
+        setConfirmAction(null);
+        return;
+      }
       onNotify('サンプルデータを再読み込みしました。', 'success');
       handleClose();
     } else if (confirmAction === 'clear-all') {
-      onRestore([]);
+      const saved = onRestore([]);
+      if (saved === false) {
+        setConfirmAction(null);
+        return;
+      }
       onNotify('すべてのデータを初期化しました。', 'success');
       handleClose();
     }

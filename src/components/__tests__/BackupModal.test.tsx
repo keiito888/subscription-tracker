@@ -88,4 +88,42 @@ describe('BackupModal', () => {
     expect(onRestore).toHaveBeenCalledWith([]);
     expect(onNotify).toHaveBeenCalledWith('すべてのデータを初期化しました。', 'success');
   });
+
+  it('does not show success notification or close modal when restore/clear fails to save', async () => {
+    const user = userEvent.setup();
+    const onRestore = vi.fn().mockReturnValue(false);
+    const onNotify = vi.fn();
+    const onClose = vi.fn();
+
+    const { container } = render(
+      <BackupModal
+        isOpen={true}
+        onClose={onClose}
+        subscriptions={[]}
+        onRestore={onRestore}
+        onNotify={onNotify}
+      />
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const validFile = new File(
+      [JSON.stringify([{ id: 's1', name: 'Netflix', price: 1490, nextBillingDate: '2026-07-01' }])],
+      'backup.json',
+      { type: 'application/json' }
+    );
+    await user.upload(fileInput, validFile);
+
+    await waitFor(() => {
+      expect(onRestore).toHaveBeenCalledTimes(1);
+    });
+    expect(onNotify).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: '全データを初期化 (クリア)' }));
+    await user.click(screen.getByRole('button', { name: 'すべて削除' }));
+
+    expect(onRestore).toHaveBeenCalledTimes(2);
+    expect(onNotify).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

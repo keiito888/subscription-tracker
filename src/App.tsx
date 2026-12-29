@@ -220,11 +220,12 @@ export const App: React.FC = () => {
   };
 
   // バックアップ復元
-  const handleRestore = (restored: Subscription[]) => {
+  const handleRestore = (restored: Subscription[]): boolean => {
     const saved = applySubscriptionsUpdate(() => restored);
     if (saved) {
       setIsDataCorrupted(false);
     }
+    return saved;
   };
 
   // 編集モーダルを開く
