@@ -29,6 +29,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   onClose,
   subscriptions,
 }) => {
+  const [includeRecurrence, setIncludeRecurrence] = useState(false);
   const [, setPermTick] = useState(0);
   const notifPermission: BrowserNotificationPermission = isOpen
     ? getBrowserNotificationPermission()
@@ -48,7 +49,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   };
 
   const handleDownloadIcs = () => {
-    downloadIcsFile(exportableSubs);
+    downloadIcsFile(exportableSubs, 'subscriptions.ics', { includeRecurrence });
   };
 
   return (
@@ -92,6 +93,22 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
           <p className="text-xs text-slate-600 leading-relaxed">
             契約中・無料体験中・解約予定のサブスクの次回更新日・金額・解約リンクを含んだカレンダーファイルを書き出します。iPhoneのカレンダー、Googleカレンダー、Outlookにまとめてインポートでき、各サブスクで設定した事前通知日数でアラームが設定されます。
           </p>
+          <label className="flex items-start gap-2 pt-1 cursor-pointer text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={includeRecurrence}
+              onChange={(e) => setIncludeRecurrence(e.target.checked)}
+              className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+            />
+            <span>
+              <span className="font-semibold">
+                契約中サブスクを請求周期に合わせて繰り返し予定にする（RRULE）
+              </span>
+              <span className="block text-[11px] text-slate-500 mt-0.5">
+                ※ 無料体験中・解約予定のサブスクは単発イベントとして出力されます
+              </span>
+            </span>
+          </label>
           <div className="pt-2">
             <button
               type="button"

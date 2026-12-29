@@ -75,10 +75,38 @@ export function generateGoogleCalendarUrl(sub: Subscription): string {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&trp=false`;
 }
 
+export interface IcsExportOptions {
+  includeRecurrence?: boolean;
+}
+
+/**
+ * 契約中サブスクの請求周期に対応する RFC 5545 RRULE 行を返す（無料体験・解約予定等は単発）
+ */
+export function getIcsRecurrenceRule(
+  sub: Pick<Subscription, 'status' | 'cycle'>
+): string | undefined {
+  if (sub.status !== 'active') return undefined;
+  switch (sub.cycle) {
+    case 'monthly':
+      return 'RRULE:FREQ=MONTHLY';
+    case 'yearly':
+      return 'RRULE:FREQ=YEARLY';
+    case 'quarterly':
+      return 'RRULE:FREQ=MONTHLY;INTERVAL=3';
+    case 'weekly':
+      return 'RRULE:FREQ=WEEKLY';
+    default:
+      return undefined;
+  }
+}
+
 /**
  * iCalendar (.ics) ファイルのテキスト生成 (iPhone, Mac, Outlook対応 / RFC 5545準拠)
  */
-export function generateIcsContent(subscriptions: Subscription[]): string {
+export function generateIcsContent(
+  subscriptions: Subscription[],
+  options: IcsExportOptions = {}
+): string {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -114,12 +142,14 @@ export function generateIcsContent(subscriptions: Subscription[]): string {
     const notifyDays = Math.max(0, Math.floor(sub.notifyDaysBefore ?? 3));
     const trigger = notifyDays === 0 ? 'PT0S' : `-P${notifyDays}D`;
 
+    const recurrenceRule = options.includeRecurrence ? getIcsRecurrenceRule(sub) : undefined;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${uid}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${startFormatted}`,
       `DTEND;VALUE=DATE:${endFormatted}`,
+      ...(recurrenceRule ? [recurrenceRule] : []),
       `SUMMARY:${summary}`,
       `DESCRIPTION:${description}`,
       'STATUS:CONFIRMED',
@@ -139,8 +169,12 @@ export function generateIcsContent(subscriptions: Subscription[]): string {
 /**
  * .ics ファイルをダウンロード
  */
-export function downloadIcsFile(subscriptions: Subscription[], filename = 'subscriptions.ics'): void {
-  const content = generateIcsContent(subscriptions);
+export function downloadIcsFile(
+  subscriptions: Subscription[],
+  filename = 'subscriptions.ics',
+  options: IcsExportOptions = {}
+): void {
+  const content = generateIcsContent(subscriptions, options);
   const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

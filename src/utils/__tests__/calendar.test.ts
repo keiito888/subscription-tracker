@@ -106,6 +106,25 @@ describe('calendar: Google Calendar URL & .ics generation', () => {
     expect(unfolded).toContain('Webから解約\\; 毎月締切あり\\, 注意');
     expect(unfolded).not.toContain('javascript:');
     expect(unfolded).not.toContain('UID:c-');
+    expect(unfolded).not.toContain('RRULE:');
+  });
+
+  it('outputs RRULE only for active subscriptions when includeRecurrence is true', () => {
+    const subs = [
+      makeSub({ id: 'm', status: 'active', cycle: 'monthly' }),
+      makeSub({ id: 'y', status: 'active', cycle: 'yearly' }),
+      makeSub({ id: 'q', status: 'active', cycle: 'quarterly' }),
+      makeSub({ id: 'w', status: 'active', cycle: 'weekly' }),
+      makeSub({ id: 't', status: 'trial', cycle: 'monthly' }),
+      makeSub({ id: 'c', status: 'canceling', cycle: 'monthly' }),
+    ];
+
+    const ics = generateIcsContent(subs, { includeRecurrence: true }).replace(/\r\n /g, '');
+    expect(ics).toContain('RRULE:FREQ=MONTHLY\r\n');
+    expect(ics).toContain('RRULE:FREQ=YEARLY\r\n');
+    expect(ics).toContain('RRULE:FREQ=MONTHLY;INTERVAL=3\r\n');
+    expect(ics).toContain('RRULE:FREQ=WEEKLY\r\n');
+    expect(ics.match(/RRULE:/g)).toHaveLength(4);
   });
 });
 

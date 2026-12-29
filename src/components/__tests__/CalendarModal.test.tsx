@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as calendarUtils from '../../utils/calendar';
+import type { Subscription } from '../../types/subscription';
 import { CalendarModal } from '../CalendarModal';
 
 function stubNotificationPermission(permission: NotificationPermission) {
@@ -56,5 +59,37 @@ describe('CalendarModal', () => {
     expect(screen.queryByRole('button', { name: '通知を許可する' })).not.toBeInTheDocument();
     expect(screen.getByText('非対応')).toBeInTheDocument();
     expect(screen.getByText(/デスクトップ通知を利用できません/)).toBeInTheDocument();
+  });
+
+  it('passes includeRecurrence option when exporting .ics file', async () => {
+    const user = userEvent.setup();
+    const downloadSpy = vi.spyOn(calendarUtils, 'downloadIcsFile').mockImplementation(() => {});
+    const subs: Subscription[] = [
+      {
+        id: 'cal-1',
+        name: 'Netflix',
+        price: 1490,
+        currency: 'JPY',
+        cycle: 'monthly',
+        category: 'video',
+        status: 'active',
+        nextBillingDate: '2026-07-01',
+        paymentMethod: 'Card',
+        usageFrequency: 'daily',
+        satisfaction: 5,
+        notifyDaysBefore: 3,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    render(<CalendarModal isOpen={true} onClose={vi.fn()} subscriptions={subs} />);
+
+    await user.click(screen.getByLabelText(/繰り返し予定にする（RRULE）/));
+    await user.click(screen.getByRole('button', { name: /\.ics ファイルをダウンロード/ }));
+
+    expect(downloadSpy).toHaveBeenCalledWith(subs, 'subscriptions.ics', {
+      includeRecurrence: true,
+    });
   });
 });
