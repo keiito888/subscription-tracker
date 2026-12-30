@@ -7,6 +7,7 @@ import {
   isActiveSubscription,
   isUpcomingSubscription,
   isWasteCandidate,
+  normalizePaymentMethod,
 } from '../utils/calculations';
 import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
 import { Search, Plus, Sparkles, AlertCircle } from 'lucide-react';
@@ -14,6 +15,8 @@ import { Search, Plus, Sparkles, AlertCircle } from 'lucide-react';
 interface SubscriptionListProps {
   subscriptions: Subscription[];
   exchangeRates?: Record<Currency, number>;
+  selectedPaymentMethod?: string;
+  onSelectPaymentMethod?: (paymentMethod: string) => void;
   onEdit: (sub: Subscription) => void;
   onDelete: (id: string) => void;
   onUpdate: (sub: Subscription) => void;
@@ -26,6 +29,8 @@ type SortOption = 'date_asc' | 'date_desc' | 'price_desc' | 'price_asc' | 'satis
 export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   subscriptions,
   exchangeRates = DEFAULT_EXCHANGE_RATES,
+  selectedPaymentMethod,
+  onSelectPaymentMethod,
   onEdit,
   onDelete,
   onUpdate,
@@ -34,7 +39,23 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
+  const [internalPaymentMethod, setInternalPaymentMethod] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('date_asc');
+
+  const paymentMethods = useMemo(() => {
+    const unique = new Set<string>();
+    for (const s of subscriptions) {
+      unique.add(normalizePaymentMethod(s.paymentMethod));
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b, 'ja'));
+  }, [subscriptions]);
+
+  const currentPaymentMethod = selectedPaymentMethod ?? internalPaymentMethod;
+  const handlePaymentMethodChange = onSelectPaymentMethod ?? setInternalPaymentMethod;
+  const effectivePaymentMethod =
+    currentPaymentMethod !== 'all' && paymentMethods.includes(currentPaymentMethod)
+      ? currentPaymentMethod
+      : 'all';
 
   // 各種カウント
   const counts = useMemo(() => {
@@ -94,6 +115,11 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
           if (sub.category !== selectedCategory) return false;
         }
 
+        // 決済方法フィルター
+        if (effectivePaymentMethod !== 'all') {
+          if (normalizePaymentMethod(sub.paymentMethod) !== effectivePaymentMethod) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -122,7 +148,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             return 0;
         }
       });
-  }, [subscriptions, searchQuery, activeTab, selectedCategory, sortBy, exchangeRates]);
+  }, [subscriptions, searchQuery, activeTab, selectedCategory, effectivePaymentMethod, sortBy, exchangeRates]);
 
   return (
     <div className="space-y-4">
@@ -143,7 +169,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
           </div>
 
           {/* フィルター＆ソートコントロール */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* カテゴリセレクト */}
             <div className="relative">
               <select
@@ -156,6 +182,23 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 {Object.values(CATEGORIES).map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 決済方法セレクト */}
+            <div className="relative">
+              <select
+                aria-label="決済方法で絞り込み"
+                value={effectivePaymentMethod}
+                onChange={(e) => handlePaymentMethodChange(e.target.value)}
+                className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              >
+                <option value="all">すべての決済方法</option>
+                {paymentMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {method}
                   </option>
                 ))}
               </select>

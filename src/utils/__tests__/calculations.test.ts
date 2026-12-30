@@ -20,6 +20,9 @@ import {
   isOverdueSubscription,
   rollForwardBillingDate,
   formatCurrency,
+  normalizePaymentMethod,
+  aggregateByPaymentMethod,
+  UNSET_PAYMENT_METHOD,
 } from '../calculations';
 
 function makeSub(overrides: Partial<Subscription> = {}): Subscription {
@@ -215,5 +218,46 @@ describe('calculations: overdue billing dates', () => {
   it('rollForwardBillingDate leaves non-overdue or invalid dates unchanged', () => {
     expect(rollForwardBillingDate(makeSub({ nextBillingDate: '2026-07-01' }), today)).toBe('2026-07-01');
     expect(rollForwardBillingDate(makeSub({ nextBillingDate: 'invalid' }), today)).toBe('invalid');
+  });
+});
+
+describe('calculations: payment method aggregation', () => {
+  it('normalizes blank payment methods to 未設定 and trims whitespace', () => {
+    expect(normalizePaymentMethod('  楽天カード  ')).toBe('楽天カード');
+    expect(normalizePaymentMethod('   ')).toBe(UNSET_PAYMENT_METHOD);
+    expect(normalizePaymentMethod(undefined)).toBe(UNSET_PAYMENT_METHOD);
+  });
+
+  it('aggregates active subscriptions by payment method in JPY sorted by monthly total desc', () => {
+    const subs: Subscription[] = [
+      makeSub({ id: '1', paymentMethod: '楽天カード', price: 1000, cycle: 'monthly' }),
+      makeSub({ id: '2', paymentMethod: ' 楽天カード ', price: 12000, cycle: 'yearly' }), // 1000/mo, 12000/yr
+      makeSub({ id: '3', paymentMethod: '三井住友カード', price: 20, currency: 'USD', cycle: 'monthly' }), // 3200/mo at 160
+      makeSub({ id: '4', paymentMethod: '', price: 500, cycle: 'monthly' }),
+      makeSub({ id: '5', paymentMethod: '解約済カード', price: 9999, status: 'canceled' }),
+      makeSub({ id: '6', paymentMethod: '停止中カード', price: 9999, status: 'paused' }),
+    ];
+
+    const summaries = aggregateByPaymentMethod(subs, { JPY: 1, USD: 160, EUR: 170 });
+    expect(summaries).toHaveLength(3);
+    expect(summaries[0]).toMatchObject({
+      paymentMethod: '三井住友カード',
+      monthlyTotal: 3200,
+      yearlyTotal: 38400,
+      count: 1,
+    });
+    expect(summaries[1]).toMatchObject({
+      paymentMethod: '楽天カード',
+      monthlyTotal: 2000,
+      yearlyTotal: 24000,
+      count: 2,
+    });
+    expect(summaries[2]).toMatchObject({
+      paymentMethod: UNSET_PAYMENT_METHOD,
+      monthlyTotal: 500,
+      yearlyTotal: 6000,
+      count: 1,
+    });
+    expect(summaries.reduce((acc, s) => acc + s.percent, 0)).toBeCloseTo(100, 5);
   });
 });

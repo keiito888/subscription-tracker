@@ -334,6 +334,67 @@ export function isWasteCandidate(
   return sub.status === 'canceling' || assessWasteRisk(sub, rates).isWaste;
 }
 
+export const UNSET_PAYMENT_METHOD = '未設定';
+
+/**
+ * 決済方法の表示・集計キーを正規化（空文字・空白のみは「未設定」）
+ */
+export function normalizePaymentMethod(method?: string): string {
+  const trimmed = (method ?? '').trim();
+  return trimmed || UNSET_PAYMENT_METHOD;
+}
+
+export interface PaymentMethodSummary {
+  paymentMethod: string;
+  monthlyTotal: number;
+  yearlyTotal: number;
+  count: number;
+  percent: number;
+}
+
+/**
+ * 課金対象サブスクを決済方法別に集計（JPY換算・月額合計降順）
+ */
+export function aggregateByPaymentMethod(
+  subscriptions: Subscription[],
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): PaymentMethodSummary[] {
+  const totals = new Map<string, { monthlyTotal: number; yearlyTotal: number; count: number }>();
+  let grandTotalMonthly = 0;
+
+  for (const sub of subscriptions) {
+    if (!isActiveSubscription(sub)) continue;
+    const key = normalizePaymentMethod(sub.paymentMethod);
+    const monthly = getMonthlyEquivalentJpy(sub, rates);
+    const yearly = getYearlyEquivalentJpy(sub, rates);
+    grandTotalMonthly += monthly;
+
+    const current = totals.get(key);
+    if (current) {
+      current.monthlyTotal += monthly;
+      current.yearlyTotal += yearly;
+      current.count += 1;
+    } else {
+      totals.set(key, { monthlyTotal: monthly, yearlyTotal: yearly, count: 1 });
+    }
+  }
+
+  return Array.from(totals.entries())
+    .map(([paymentMethod, data]) => ({
+      paymentMethod,
+      monthlyTotal: data.monthlyTotal,
+      yearlyTotal: data.yearlyTotal,
+      count: data.count,
+      percent: grandTotalMonthly > 0 ? (data.monthlyTotal / grandTotalMonthly) * 100 : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.monthlyTotal - a.monthlyTotal ||
+        b.count - a.count ||
+        a.paymentMethod.localeCompare(b.paymentMethod, 'ja')
+    );
+}
+
 /**
  * 通貨フォーマット (JPY, USD, EUR)
  */

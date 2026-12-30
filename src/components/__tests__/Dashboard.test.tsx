@@ -120,4 +120,37 @@ describe('Dashboard', () => {
     await user.click(screen.getByRole('button', { name: '初期値に戻す' }));
     expect(onUpdateExchangeRates).toHaveBeenCalledWith({ ...DEFAULT_EXCHANGE_RATES });
   });
+
+  it('displays payment method breakdown and notifies selection on click', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    const onSelectPaymentMethod = vi.fn();
+    const subs: Subscription[] = [
+      makeSub({ id: '1', name: 'A', paymentMethod: '楽天カード', price: 1000, cycle: 'monthly' }),
+      makeSub({ id: '2', name: 'B', paymentMethod: '楽天カード', price: 2000, cycle: 'monthly' }),
+      makeSub({ id: '3', name: 'C', paymentMethod: '三井住友カード', price: 1500, cycle: 'monthly' }),
+    ];
+
+    render(
+      <Dashboard
+        subscriptions={subs}
+        selectedPaymentMethod="楽天カード"
+        onSelectPaymentMethod={onSelectPaymentMethod}
+        onOpenWasteModal={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('決済方法別支出割合')).toBeInTheDocument();
+    const rakutenBtn = screen.getByRole('button', { name: /楽天カード/ });
+    expect(rakutenBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(rakutenBtn).getByText('¥3,000/月')).toBeInTheDocument();
+    expect(within(rakutenBtn).getByText('年額 ¥36,000')).toBeInTheDocument();
+    expect(within(rakutenBtn).getByText('2件 (67%)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /三井住友カード/ }));
+    expect(onSelectPaymentMethod).toHaveBeenCalledWith('三井住友カード');
+
+    await user.click(screen.getByRole('button', { name: '絞り込み解除' }));
+    expect(onSelectPaymentMethod).toHaveBeenCalledWith('all');
+  });
 });

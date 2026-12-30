@@ -61,6 +61,7 @@ export const App: React.FC = () => {
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [pendingDeleteSub, setPendingDeleteSub] = useState<Subscription | null>(null);
   const [isRollForwardConfirmOpen, setIsRollForwardConfirmOpen] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
@@ -257,6 +258,10 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleSelectPaymentMethodFromDashboard = useCallback((method: string) => {
+    setSelectedPaymentMethod((prev) => (method === 'all' || prev === method ? 'all' : method));
+  }, []);
+
   // 無駄サブスク（断捨離推奨）件数
   const wasteCount = subscriptions.filter((s) => isWasteCandidate(s, exchangeRates)).length;
 
@@ -301,6 +306,8 @@ export const App: React.FC = () => {
           subscriptions={subscriptions}
           exchangeRates={exchangeRates}
           onUpdateExchangeRates={handleUpdateExchangeRates}
+          selectedPaymentMethod={selectedPaymentMethod}
+          onSelectPaymentMethod={handleSelectPaymentMethodFromDashboard}
           onOpenWasteModal={() => setIsWasteOpen(true)}
           onSelectSubscription={handleOpenEdit}
           onRollForwardOverdue={() => setIsRollForwardConfirmOpen(true)}
@@ -320,6 +327,8 @@ export const App: React.FC = () => {
           <SubscriptionList
             subscriptions={subscriptions}
             exchangeRates={exchangeRates}
+            selectedPaymentMethod={selectedPaymentMethod}
+            onSelectPaymentMethod={setSelectedPaymentMethod}
             onEdit={handleOpenEdit}
             onDelete={handleDeleteSubscription}
             onUpdate={handleUpdateSingle}

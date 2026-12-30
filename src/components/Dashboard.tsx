@@ -9,8 +9,9 @@ import {
   isUpcomingSubscription,
   isWasteCandidate,
   isOverdueSubscription,
+  aggregateByPaymentMethod,
 } from '../utils/calculations';
-import { CATEGORIES, DEFAULT_EXCHANGE_RATES } from '../utils/constants';
+import { CATEGORIES, DEFAULT_EXCHANGE_RATES, PAYMENT_METHOD_COLORS } from '../utils/constants';
 import { getSafeHttpUrl } from '../utils/storage';
 import {
   CreditCard,
@@ -27,6 +28,8 @@ interface DashboardProps {
   subscriptions: Subscription[];
   exchangeRates?: Record<Currency, number>;
   onUpdateExchangeRates?: (rates: Record<Currency, number>) => void;
+  selectedPaymentMethod?: string;
+  onSelectPaymentMethod?: (paymentMethod: string) => void;
   onOpenWasteModal: () => void;
   onSelectSubscription?: (sub: Subscription) => void;
   onRollForwardOverdue?: () => void;
@@ -36,6 +39,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
   subscriptions,
   exchangeRates = DEFAULT_EXCHANGE_RATES,
   onUpdateExchangeRates,
+  selectedPaymentMethod = 'all',
+  onSelectPaymentMethod,
   onOpenWasteModal,
   onSelectSubscription,
   onRollForwardOverdue,
@@ -89,6 +94,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
       percent: totalMonthly > 0 ? (data.total / totalMonthly) * 100 : 0,
     }))
     .sort((a, b) => b.total - a.total);
+
+  // 決済方法別集計 (JPY換算)
+  const paymentMethodSummaries = aggregateByPaymentMethod(activeSubs, exchangeRates);
 
   return (
     <div className="space-y-6">
@@ -436,6 +444,105 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* 決済方法別内訳 */}
+      {paymentMethodSummaries.length > 0 && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+          <h3 className="text-sm font-bold text-slate-800 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span>決済方法別支出割合</span>
+            {selectedPaymentMethod !== 'all' && onSelectPaymentMethod ? (
+              <button
+                type="button"
+                onClick={() => onSelectPaymentMethod('all')}
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+              >
+                絞り込み解除
+              </button>
+            ) : (
+              <span className="text-xs font-normal text-slate-500">
+                {onSelectPaymentMethod ? '月額換算ベース（クリックで絞り込み）' : '月額換算ベース'}
+              </span>
+            )}
+          </h3>
+
+          {/* ビジュアル積層バー */}
+          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex mb-4">
+            {paymentMethodSummaries.map((item, idx) => (
+              <div
+                key={item.paymentMethod}
+                style={{
+                  width: `${item.percent}%`,
+                  backgroundColor: PAYMENT_METHOD_COLORS[idx % PAYMENT_METHOD_COLORS.length],
+                }}
+                className="h-full transition-all hover:opacity-80"
+                title={`${item.paymentMethod}: ${item.percent.toFixed(1)}%`}
+              />
+            ))}
+          </div>
+
+          {/* 決済方法ごとのリスト */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {paymentMethodSummaries.map((item, idx) => {
+              const color = PAYMENT_METHOD_COLORS[idx % PAYMENT_METHOD_COLORS.length];
+              const isSelected = selectedPaymentMethod === item.paymentMethod;
+              const content = (
+                <>
+                  <div className="flex items-center gap-2 mb-1">
+                    <div
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span
+                      className="text-xs font-semibold text-slate-700 truncate"
+                      title={item.paymentMethod}
+                    >
+                      {item.paymentMethod}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2 mt-1">
+                    <span className="text-sm font-bold text-slate-900">
+                      {formatCurrency(item.monthlyTotal)}/月
+                    </span>
+                    <span className="text-[11px] text-slate-400 shrink-0">
+                      {item.count}件 ({item.percent.toFixed(0)}%)
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    年額 {formatCurrency(item.yearlyTotal)}
+                  </div>
+                </>
+              );
+
+              if (onSelectPaymentMethod) {
+                return (
+                  <button
+                    key={item.paymentMethod}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectPaymentMethod(item.paymentMethod)}
+                    className={`text-left p-2.5 rounded-xl border transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                      isSelected
+                        ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
+                        : 'border-slate-100 bg-slate-50/50 hover:border-slate-300'
+                    }`}
+                  >
+                    {content}
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={item.paymentMethod}
+                  className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between"
+                >
+                  {content}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

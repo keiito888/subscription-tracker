@@ -82,6 +82,18 @@ export const CYCLE_LABELS: Record<BillingCycle, { label: string; short: string }
   weekly: { label: '週払い (週額)', short: '週' },
 };
 
+// 決済方法別グラフ用カラーパレット
+export const PAYMENT_METHOD_COLORS: readonly string[] = [
+  '#059669',
+  '#2563eb',
+  '#d97706',
+  '#7c3aed',
+  '#0891b2',
+  '#db2777',
+  '#0d9488',
+  '#64748b',
+];
+
 // 参考為替レート (1通貨あたり円)
 export const DEFAULT_EXCHANGE_RATES: Record<Currency, number> = {
   JPY: 1,

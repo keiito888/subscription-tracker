@@ -128,4 +128,32 @@ describe('SubscriptionList', () => {
       'Old Canceled',
     ]);
   });
+
+  it('filters subscriptions by payment method select', async () => {
+    const user = userEvent.setup();
+    const subs: Subscription[] = [
+      makeSub({ id: '1', name: 'Netflix', paymentMethod: '楽天カード' }),
+      makeSub({ id: '2', name: 'Spotify', paymentMethod: '三井住友カード' }),
+      makeSub({ id: '3', name: 'Other', paymentMethod: '   ' }),
+    ];
+
+    render(
+      <SubscriptionList
+        subscriptions={subs}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+        onAddNew={vi.fn()}
+      />
+    );
+
+    const paymentSelect = screen.getByLabelText('決済方法で絞り込み');
+    await user.selectOptions(paymentSelect, '楽天カード');
+    expect(screen.getByText('Netflix')).toBeInTheDocument();
+    expect(screen.queryByText('Spotify')).not.toBeInTheDocument();
+
+    await user.selectOptions(paymentSelect, '未設定');
+    expect(screen.getByText('Other')).toBeInTheDocument();
+    expect(screen.queryByText('Netflix')).not.toBeInTheDocument();
+  });
 });

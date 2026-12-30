@@ -140,4 +140,57 @@ describe('App persistence and multi-tab sync', () => {
     render(<App />);
     expect(mockNotification).toHaveBeenCalledTimes(1);
   });
+
+  it('filters subscription list when clicking a payment method summary button and toggles off on second click', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'pm-1',
+          name: 'Rakuten Sub',
+          price: 1000,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'video',
+          status: 'active',
+          nextBillingDate: '2027-02-01',
+          paymentMethod: '楽天カード',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'pm-2',
+          name: 'SMBC Sub',
+          price: 2000,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'software',
+          status: 'active',
+          nextBillingDate: '2027-02-05',
+          paymentMethod: '三井住友カード',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    );
+
+    render(<App />);
+
+    const smbcBtn = screen.getByRole('button', { name: /三井住友カード/ });
+    await user.click(smbcBtn);
+    expect(smbcBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { level: 4, name: 'SMBC Sub' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 4, name: 'Rakuten Sub' })).not.toBeInTheDocument();
+
+    await user.click(smbcBtn);
+    expect(smbcBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('heading', { level: 4, name: 'Rakuten Sub' })).toBeInTheDocument();
+  });
 });
