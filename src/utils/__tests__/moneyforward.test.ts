@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { MoneyForwardRecord } from '../../types/subscription';
+import type { DetectedCandidate, MoneyForwardRecord, Subscription } from '../../types/subscription';
 import {
   parseCsvRows,
   parseMoneyForwardCsv,
   cleanServiceName,
   detectSubscriptionsFromMF,
   getSampleMoneyForwardCsv,
+  matchCandidatesToExisting,
+  applyCandidateUpdate,
 } from '../moneyforward';
 
 function makeRecord(overrides: Partial<MoneyForwardRecord> = {}): MoneyForwardRecord {
@@ -198,5 +200,134 @@ describe('moneyforward: detectSubscriptionsFromMF', () => {
     const records = parseMoneyForwardCsv(csv);
     expect(records).toHaveLength(1);
     expect(records[0].amount).toBe(-1500);
+  });
+});
+
+function makeExistingSub(overrides: Partial<Subscription> = {}): Subscription {
+  return {
+    id: 'sub-existing-1',
+    name: 'Netflix',
+    price: 1200,
+    currency: 'JPY',
+    cycle: 'monthly',
+    category: 'video',
+    status: 'active',
+    nextBillingDate: '2026-05-15',
+    paymentMethod: '旧カード',
+    usageFrequency: 'daily',
+    satisfaction: 5,
+    memo: '大事なメモ',
+    cancelUrl: 'https://www.netflix.com/youraccount',
+    notifyDaysBefore: 3,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeCandidate(overrides: Partial<DetectedCandidate> = {}): DetectedCandidate {
+  return {
+    id: 'cand-1',
+    name: 'Netflix',
+    cleanName: 'Netflix',
+    amount: 1490,
+    cycle: 'monthly',
+    occurrences: 3,
+    dates: ['2026-06-15', '2026-05-15', '2026-04-15'],
+    institution: '楽天カード',
+    suggestedCategory: 'video',
+    nextEstimatedDate: '2026-07-15',
+    similarityScore: 100,
+    ...overrides,
+  };
+}
+
+describe('moneyforward: existing subscription diff & update', () => {
+  const refDate = new Date(2026, 5, 20); // 2026-06-20
+
+  it('detects price, nextBillingDate, cycle, and paymentMethod diffs and applies safely', () => {
+    const existing = makeExistingSub({
+      price: 1200,
+      nextBillingDate: '2026-05-15',
+      cycle: 'monthly',
+      paymentMethod: '旧カード',
+    });
+    const candidate = makeCandidate({
+      amount: 1490,
+      nextEstimatedDate: '2026-07-15',
+      cycle: 'yearly',
+      institution: '三井住友カード',
+    });
+
+    const [result] = matchCandidatesToExisting([candidate], [existing], refDate);
+    expect(result.action).toBe('update');
+    expect(result.diffs.map((d) => d.field)).toEqual([
+      'price',
+      'nextBillingDate',
+      'cycle',
+      'paymentMethod',
+    ]);
+
+    const updated = applyCandidateUpdate(
+      existing,
+      candidate,
+      result.diffs,
+      '2026-06-20T00:00:00.000Z'
+    );
+    expect(updated).toMatchObject({
+      id: existing.id,
+      price: 1490,
+      nextBillingDate: '2026-07-15',
+      firstBillingDate: '2026-06-15',
+      cycle: 'yearly',
+      paymentMethod: '三井住友カード',
+      memo: '大事なメモ',
+      satisfaction: 5,
+      usageFrequency: 'daily',
+      cancelUrl: 'https://www.netflix.com/youraccount',
+      updatedAt: '2026-06-20T00:00:00.000Z',
+    });
+  });
+
+  it('protects foreign currency prices, future billing dates, and substring payment methods', () => {
+    const usdExisting = makeExistingSub({
+      name: 'ChatGPT Plus',
+      currency: 'USD',
+      price: 20,
+      nextBillingDate: '2026-08-01',
+      paymentMethod: '楽天カード (末尾4219)',
+    });
+    const candidate = makeCandidate({
+      name: 'ChatGPT Plus',
+      amount: 3000,
+      nextEstimatedDate: '2026-07-15',
+      institution: '楽天カード',
+    });
+
+    const [result] = matchCandidatesToExisting([candidate], [usdExisting], refDate);
+    expect(result.action).toBe('unchanged');
+    expect(result.diffs).toHaveLength(0);
+  });
+
+  it('skips canceled subscriptions and matches splitByAmount presets only when price matches', () => {
+    const canceled = makeExistingSub({ status: 'canceled', name: 'Netflix' });
+    const [canceledRes] = matchCandidatesToExisting([makeCandidate()], [canceled], refDate);
+    expect(canceledRes.action).toBe('create');
+
+    const apple130 = makeExistingSub({
+      id: 'apple-130',
+      name: 'Apple Services (iCloud / Apple One)',
+      price: 130,
+      nextBillingDate: '2026-07-10',
+      paymentMethod: '楽天カード',
+    });
+    const apple1080Cand = makeCandidate({
+      name: 'Apple Services (iCloud / Apple One)',
+      amount: 1080,
+      nextEstimatedDate: '2026-07-20',
+      institution: '楽天カード',
+    });
+    const [appleRes] = matchCandidatesToExisting([apple1080Cand], [apple130], refDate);
+    expect(appleRes.action).toBe('create');
   });
 });

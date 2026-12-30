@@ -1,9 +1,17 @@
-import type { MoneyForwardRecord, DetectedCandidate, Category, BillingCycle } from '../types/subscription';
+import type {
+  MoneyForwardRecord,
+  DetectedCandidate,
+  Category,
+  BillingCycle,
+  Subscription,
+} from '../types/subscription';
 import type { KnownServicePreset } from './constants';
-import { findKnownServicePreset } from './constants';
+import { CYCLE_LABELS, findKnownServicePreset } from './constants';
 import {
   advanceBillingDate,
+  formatCurrency,
   formatLocalDate,
+  isActiveSubscription,
   parseDateParts,
   rollForwardBillingDate,
 } from './calculations';
@@ -377,6 +385,160 @@ export function detectSubscriptionsFromMF(records: MoneyForwardRecord[]): Detect
 
   // スコア順、出現回数順にソート
   return candidates.sort((a, b) => b.similarityScore - a.similarityScore || b.occurrences - a.occurrences);
+}
+
+export interface SubscriptionDiffItem {
+  field: 'price' | 'nextBillingDate' | 'cycle' | 'paymentMethod';
+  label: string;
+  before: string;
+  after: string;
+}
+
+export interface CandidateMatchResult {
+  candidate: DetectedCandidate;
+  existing?: Subscription;
+  diffs: SubscriptionDiffItem[];
+  action: 'create' | 'update' | 'unchanged';
+}
+
+/**
+ * 検出候補と既存サブスクを比較し、安全に反映可能な差分項目を返す
+ */
+export function computeCandidateDiff(
+  candidate: DetectedCandidate,
+  existing: Subscription,
+  referenceDate: Date = new Date()
+): SubscriptionDiffItem[] {
+  const diffs: SubscriptionDiffItem[] = [];
+  const todayStr = formatLocalDate(referenceDate);
+
+  // 金額: JPY 建てのみ比較（外貨サブスクを円金額で上書きしない）
+  if (existing.currency === 'JPY' && candidate.amount > 0 && candidate.amount !== existing.price) {
+    diffs.push({
+      field: 'price',
+      label: '金額',
+      before: formatCurrency(existing.price, 'JPY'),
+      after: formatCurrency(candidate.amount, 'JPY'),
+    });
+  }
+
+  // 次回請求日: 過去日への巻き戻しを防ぐ（候補が未来 or 既存が期限超過のときのみ）
+  if (
+    parseDateParts(candidate.nextEstimatedDate) &&
+    candidate.nextEstimatedDate !== existing.nextBillingDate &&
+    (candidate.nextEstimatedDate > existing.nextBillingDate || existing.nextBillingDate < todayStr)
+  ) {
+    diffs.push({
+      field: 'nextBillingDate',
+      label: '次回請求日',
+      before: existing.nextBillingDate,
+      after: candidate.nextEstimatedDate,
+    });
+  }
+
+  // 請求周期: 複数回引き落としで周期確認できた場合のみ比較
+  if (candidate.occurrences >= 2 && candidate.cycle !== existing.cycle) {
+    diffs.push({
+      field: 'cycle',
+      label: '請求周期',
+      before: CYCLE_LABELS[existing.cycle].label,
+      after: CYCLE_LABELS[candidate.cycle].label,
+    });
+  }
+
+  // 決済方法: 「楽天カード (末尾4219)」と「楽天カード」のような包含一致は同一扱い
+  const institution = candidate.institution.trim();
+  if (institution && institution !== 'クレカ決済') {
+    const existingMethod = existing.paymentMethod.trim();
+    const isSame = existingMethod === institution || existingMethod.includes(institution);
+    if (!isSame) {
+      diffs.push({
+        field: 'paymentMethod',
+        label: '決済方法',
+        before: existingMethod || '未設定',
+        after: institution,
+      });
+    }
+  }
+
+  return diffs;
+}
+
+/**
+ * 検出候補を既存の課金中サブスクと照合し、新規・更新・変更なしに分類
+ */
+export function matchCandidatesToExisting(
+  candidates: DetectedCandidate[],
+  existingSubscriptions: Subscription[],
+  referenceDate: Date = new Date()
+): CandidateMatchResult[] {
+  const activeExisting = existingSubscriptions.filter(isActiveSubscription);
+  const usedExistingIds = new Set<string>();
+
+  return candidates.map((candidate) => {
+    const candLower = candidate.name.trim().toLowerCase();
+    const preset = findKnownServicePreset(candidate.name);
+
+    const matchedPool = activeExisting.filter((s) => {
+      if (usedExistingIds.has(s.id)) return false;
+      const nameExact = s.name.trim().toLowerCase() === candLower;
+      const nameNormalized =
+        !preset?.isGenericGroup && cleanServiceName(s.name).trim().toLowerCase() === candLower;
+      if (!nameExact && !nameNormalized) return false;
+
+      if (preset?.splitByAmount) {
+        return s.currency === 'JPY' && s.price === candidate.amount;
+      }
+      return true;
+    });
+
+    if (matchedPool.length === 0) {
+      return { candidate, diffs: [], action: 'create' as const };
+    }
+
+    matchedPool.sort((a, b) => {
+      const aExact = a.name.trim().toLowerCase() === candLower ? 0 : 1;
+      const bExact = b.name.trim().toLowerCase() === candLower ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      return Math.abs(a.price - candidate.amount) - Math.abs(b.price - candidate.amount);
+    });
+
+    const matched = matchedPool[0];
+    usedExistingIds.add(matched.id);
+    const diffs = computeCandidateDiff(candidate, matched, referenceDate);
+
+    return {
+      candidate,
+      existing: matched,
+      diffs,
+      action: diffs.length > 0 ? ('update' as const) : ('unchanged' as const),
+    };
+  });
+}
+
+/**
+ * ユーザー固有項目を保持したまま、差分項目のみを既存サブスクへ反映
+ */
+export function applyCandidateUpdate(
+  existing: Subscription,
+  candidate: DetectedCandidate,
+  diffs: SubscriptionDiffItem[],
+  nowIso: string = new Date().toISOString()
+): Subscription {
+  const fields = new Set(diffs.map((d) => d.field));
+  return {
+    ...existing,
+    price: fields.has('price') ? candidate.amount : existing.price,
+    nextBillingDate: fields.has('nextBillingDate')
+      ? candidate.nextEstimatedDate
+      : existing.nextBillingDate,
+    firstBillingDate: fields.has('nextBillingDate')
+      ? candidate.dates[0] ?? existing.firstBillingDate
+      : existing.firstBillingDate,
+    cycle: fields.has('cycle') ? candidate.cycle : existing.cycle,
+    paymentMethod: fields.has('paymentMethod') ? candidate.institution : existing.paymentMethod,
+    updatedAt: nowIso,
+  };
 }
 
 /**

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import type { Subscription, DetectedCandidate } from '../types/subscription';
+import type { Subscription } from '../types/subscription';
+import type { CandidateMatchResult } from '../utils/moneyforward';
 import {
   readCsvFileAsText,
   parseMoneyForwardCsv,
   detectSubscriptionsFromMF,
   getSampleMoneyForwardCsv,
+  matchCandidatesToExisting,
+  applyCandidateUpdate,
 } from '../utils/moneyforward';
 import { findKnownServicePreset, CYCLE_LABELS } from '../utils/constants';
 import { formatCurrency } from '../utils/calculations';
@@ -24,17 +27,19 @@ import { Modal } from './Modal';
 interface MoneyForwardModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (newSubs: Subscription[]) => void;
-  existingNames: string[];
+  onImport: (newSubs: Subscription[], updatedSubs?: Subscription[]) => void;
+  existingSubscriptions?: Subscription[];
+  existingNames?: string[];
 }
 
 export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
   isOpen,
   onClose,
   onImport,
+  existingSubscriptions,
   existingNames,
 }) => {
-  const [candidates, setCandidates] = useState<DetectedCandidate[]>([]);
+  const [matchResults, setMatchResults] = useState<CandidateMatchResult[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [totalRecordsParsed, setTotalRecordsParsed] = useState(0);
   const [fileName, setFileName] = useState('');
@@ -43,7 +48,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const resetState = () => {
-    setCandidates([]);
+    setMatchResults([]);
     setSelectedIds(new Set());
     setTotalRecordsParsed(0);
     setFileName('');
@@ -67,22 +72,31 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
 
       if (records.length === 0) {
         setErrorMsg('有効な明細データが見つかりませんでした。マネーフォワードMEの「収入・支出詳細」CSVかご確認ください。');
-        setCandidates([]);
+        setMatchResults([]);
         setSelectedIds(new Set());
         return;
       }
 
       const detected = detectSubscriptionsFromMF(records);
-      setCandidates(detected);
+      const results: CandidateMatchResult[] = existingSubscriptions
+        ? matchCandidatesToExisting(detected, existingSubscriptions)
+        : detected.map((c) => {
+            const isAlreadyAdded = (existingNames ?? []).some(
+              (n) => n.toLowerCase() === c.name.toLowerCase()
+            );
+            return {
+              candidate: c,
+              diffs: [],
+              action: isAlreadyAdded ? 'unchanged' : 'create',
+            };
+          });
+      setMatchResults(results);
 
-      // 既存登録されていないものをデフォルト選択
+      // 新規候補および差分ありの既存候補をデフォルト選択
       const initialSelected = new Set<string>();
-      detected.forEach((c) => {
-        const isAlreadyAdded = existingNames.some(
-          (n) => n.toLowerCase() === c.name.toLowerCase()
-        );
-        if (!isAlreadyAdded) {
-          initialSelected.add(c.id);
+      results.forEach((m) => {
+        if (m.action === 'create' || m.action === 'update') {
+          initialSelected.add(m.candidate.id);
         }
       });
       setSelectedIds(initialSelected);
@@ -162,20 +176,32 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
     setSelectedIds(next);
   };
 
-  // 全選択・全解除
+  const selectableResults = matchResults.filter((m) => m.action !== 'unchanged');
+
+  const selectedCreateCount = matchResults.filter(
+    (m) => m.action === 'create' && selectedIds.has(m.candidate.id)
+  ).length;
+  const selectedUpdateCount = matchResults.filter(
+    (m) => m.action === 'update' && selectedIds.has(m.candidate.id)
+  ).length;
+  const selectedTotalCount = selectedCreateCount + selectedUpdateCount;
+
+  // 全選択・全解除（選択可能な候補のみ対象）
   const handleToggleAll = () => {
-    if (selectedIds.size === candidates.length) {
+    if (selectableResults.length === 0) return;
+    if (selectedIds.size === selectableResults.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(candidates.map((c) => c.id)));
+      setSelectedIds(new Set(selectableResults.map((m) => m.candidate.id)));
     }
   };
 
-  // 一括インポート実行
+  // 一括インポート・差分更新実行
   const handleConfirmImport = () => {
-    const toImport: Subscription[] = candidates
-      .filter((c) => selectedIds.has(c.id))
-      .map((c) => {
+    const nowIso = new Date().toISOString();
+    const toCreate: Subscription[] = matchResults
+      .filter((m) => m.action === 'create' && selectedIds.has(m.candidate.id))
+      .map(({ candidate: c }) => {
         // 既知プリセットから解約URL等を補完
         const preset = findKnownServicePreset(c.name);
 
@@ -197,14 +223,28 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           satisfaction: 4,
           memo: `マネーフォワードMEの明細から自動検出 (${c.occurrences}回引き落とし確認)`,
           notifyDaysBefore: 3,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: nowIso,
+          updatedAt: nowIso,
         };
       });
 
-    onImport(toImport);
+    const toUpdate: Subscription[] = matchResults
+      .filter(
+        (m): m is CandidateMatchResult & { existing: Subscription } =>
+          m.action === 'update' && Boolean(m.existing) && selectedIds.has(m.candidate.id)
+      )
+      .map((m) => applyCandidateUpdate(m.existing, m.candidate, m.diffs, nowIso));
+
+    onImport(toCreate, toUpdate);
     handleClose();
   };
+
+  const confirmButtonLabel =
+    selectedCreateCount > 0 && selectedUpdateCount > 0
+      ? `新規 ${selectedCreateCount} 件追加・${selectedUpdateCount} 件を差分更新`
+      : selectedUpdateCount > 0
+      ? `選択した ${selectedUpdateCount} 件を差分更新`
+      : `選択した ${selectedCreateCount} 件を一括追加`;
 
   return (
     <Modal
@@ -320,55 +360,74 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
         )}
 
         {/* 検出結果リスト */}
-        {candidates.length > 0 && (
+        {matchResults.length > 0 && (
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">
-                  検出されたサブスク候補 ({candidates.length}件)
+                  検出されたサブスク候補 ({matchResults.length}件)
                 </h4>
                 <span className="text-xs text-slate-500">
-                  (選択中: {selectedIds.size}件)
+                  (選択中: {selectedTotalCount}件)
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={handleToggleAll}
-                className="text-xs text-orange-600 hover:text-orange-700 font-semibold"
-              >
-                {selectedIds.size === candidates.length ? '全選択を解除' : 'すべて選択'}
-              </button>
+              {selectableResults.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleToggleAll}
+                  className="text-xs text-orange-600 hover:text-orange-700 font-semibold"
+                >
+                  {selectedIds.size === selectableResults.length ? '全選択を解除' : 'すべて選択'}
+                </button>
+              )}
             </div>
 
             <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-72 overflow-y-auto">
-              {candidates.map((cand) => {
-                const isChecked = selectedIds.has(cand.id);
-                const isAlreadyAdded = existingNames.some(
-                  (n) => n.toLowerCase() === cand.name.toLowerCase()
-                );
+              {matchResults.map((result) => {
+                const { candidate: cand, action, diffs } = result;
+                const isUnchanged = action === 'unchanged';
+                const isUpdate = action === 'update';
+                const isChecked = !isUnchanged && selectedIds.has(cand.id);
 
                 return (
                   <label
                     key={cand.id}
-                    className={`p-3.5 flex items-center gap-3 cursor-pointer transition-colors ${
-                      isChecked ? 'bg-orange-50/40' : 'hover:bg-slate-50'
+                    className={`p-3.5 flex items-start gap-3 transition-colors ${
+                      isUnchanged
+                        ? 'bg-slate-50/70 opacity-75 cursor-default'
+                        : isChecked
+                        ? isUpdate
+                          ? 'bg-blue-50/50 cursor-pointer'
+                          : 'bg-orange-50/40 cursor-pointer'
+                        : 'hover:bg-slate-50 cursor-pointer'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleToggleSelect(cand.id)}
-                      className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500"
+                      disabled={isUnchanged}
+                      onChange={() => !isUnchanged && handleToggleSelect(cand.id)}
+                      className="mt-0.5 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 disabled:opacity-50"
                     />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold text-slate-900 truncate">
                           {cand.name}
                         </span>
-                        {isAlreadyAdded && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                            登録済
+                        {action === 'unchanged' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-semibold">
+                            登録済（変更なし）
+                          </span>
+                        )}
+                        {action === 'update' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 font-semibold">
+                            更新対象
+                          </span>
+                        )}
+                        {action === 'create' && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-semibold">
+                            新規
                           </span>
                         )}
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
@@ -376,16 +435,29 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
                         <span>{cand.institution}</span>
                         <span>•</span>
                         <span>{cand.occurrences}回引き落とし</span>
                         <span>•</span>
                         <span>次回推定: {cand.nextEstimatedDate}</span>
                       </div>
+
+                      {isUpdate && diffs.length > 0 && (
+                        <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-blue-900">
+                          {diffs.map((d) => (
+                            <li
+                              key={d.field}
+                              className="px-2 py-0.5 rounded-lg bg-blue-100/80 border border-blue-200 font-medium"
+                            >
+                              {d.label}: {d.before} → {d.after}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <div className="text-sm font-black text-slate-900">
                         {formatCurrency(cand.amount)}
                       </div>
@@ -415,11 +487,11 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={selectedIds.size === 0}
+              disabled={selectedTotalCount === 0}
               onClick={handleConfirmImport}
               className="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-xl shadow-sm shadow-orange-200 transition-all flex items-center gap-1.5"
             >
-              <span>選択した {selectedIds.size} 件を一括追加</span>
+              <span>{confirmButtonLabel}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

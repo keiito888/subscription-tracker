@@ -193,4 +193,41 @@ describe('App persistence and multi-tab sync', () => {
     expect(smbcBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('heading', { level: 4, name: 'Rakuten Sub' })).toBeInTheDocument();
   });
+
+  it('updates an existing subscription diff while adding new ones from MoneyForward sample CSV', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'nf-existing',
+          name: 'Netflix',
+          price: 1200,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'video',
+          status: 'active',
+          nextBillingDate: '2026-01-15',
+          paymentMethod: '楽天カード',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          memo: '既存メモ保持テスト',
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    );
+
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /マネフォ連携/ }));
+    await user.click(screen.getByRole('button', { name: 'サンプルCSVで試す' }));
+    await user.click(screen.getByRole('button', { name: /新規 4 件追加・1 件を差分更新/ }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('4件を追加・1件を差分更新しました。');
+    expect(screen.getByText('合計 5 件登録')).toBeInTheDocument();
+    expect(screen.getByText('既存メモ保持テスト')).toBeInTheDocument();
+    expect(screen.getByText('¥1,490')).toBeInTheDocument();
+  });
 });

@@ -212,11 +212,22 @@ export const App: React.FC = () => {
     applySubscriptionsUpdate(() => next, `${count}件の次回請求日を更新しました。`);
   };
 
-  // マネフォCSVからの一括追加
-  const handleImportMoneyForward = (newSubs: Subscription[]) => {
+  // マネフォCSVからの一括追加・既存サブスク差分更新
+  const handleImportMoneyForward = (
+    newSubs: Subscription[],
+    updatedSubs: Subscription[] = []
+  ) => {
+    if (newSubs.length === 0 && updatedSubs.length === 0) return;
+    const updatedMap = new Map(updatedSubs.map((s) => [s.id, s]));
+    const message =
+      newSubs.length > 0 && updatedSubs.length > 0
+        ? `${newSubs.length}件を追加・${updatedSubs.length}件を差分更新しました。`
+        : updatedSubs.length > 0
+        ? `${updatedSubs.length}件のサブスクを差分更新しました。`
+        : `${newSubs.length}件のサブスクを取り込みました。`;
     applySubscriptionsUpdate(
-      (prev) => [...newSubs, ...prev],
-      `${newSubs.length}件のサブスクを取り込みました。`
+      (prev) => [...newSubs, ...prev.map((s) => updatedMap.get(s.id) ?? s)],
+      message
     );
   };
 
@@ -390,7 +401,7 @@ export const App: React.FC = () => {
         isOpen={isMfOpen}
         onClose={() => setIsMfOpen(false)}
         onImport={handleImportMoneyForward}
-        existingNames={subscriptions.map((s) => s.name)}
+        existingSubscriptions={subscriptions}
       />
 
       <WasteCleanerModal
