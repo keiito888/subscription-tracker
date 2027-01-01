@@ -33,7 +33,13 @@ import { WasteCleanerModal } from './components/WasteCleanerModal';
 import { CalendarModal } from './components/CalendarModal';
 import { BackupModal } from './components/BackupModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, X, WifiOff, RefreshCw } from 'lucide-react';
+import {
+  isOnline,
+  isStandaloneMode,
+  registerServiceWorker,
+  type BeforeInstallPromptEvent,
+} from './utils/pwa';
 
 interface ToastMessage {
   id: number;
@@ -62,6 +68,10 @@ export const App: React.FC = () => {
   const [pendingDeleteSub, setPendingDeleteSub] = useState<Subscription | null>(null);
   const [isRollForwardConfirmOpen, setIsRollForwardConfirmOpen] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
+  const [online, setOnline] = useState<boolean>(() => isOnline());
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [applyPwaUpdate, setApplyPwaUpdate] = useState<(() => void) | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
@@ -93,6 +103,50 @@ export const App: React.FC = () => {
       }
     }
   }, [initialLoad.subscriptions]);
+
+  // オンライン・オフライン状態および PWA インストールイベント監視
+  useEffect(() => {
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+    const handleBeforeInstallPrompt = (event: Event) => {
+      if (isStandaloneMode()) return;
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      showToast('SubTrack をアプリとしてインストールしました。');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, [showToast]);
+
+  // 本番ビルドのみ Service Worker を登録
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    void registerServiceWorker({
+      onUpdateAvailable: (apply) => setApplyPwaUpdate(() => apply),
+    });
+  }, []);
+
+  const handleInstallApp = useCallback(async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setDeferredInstallPrompt(null);
+    }
+  }, [deferredInstallPrompt]);
 
   // マルチタブ間の localStorage 更新を同期
   useEffect(() => {
@@ -286,6 +340,8 @@ export const App: React.FC = () => {
         onOpenCalendarModal={() => setIsCalendarOpen(true)}
         onOpenBackupModal={() => setIsBackupOpen(true)}
         wasteCount={wasteCount}
+        canInstallApp={deferredInstallPrompt !== null}
+        onInstallApp={handleInstallApp}
       />
 
       {/* メインコンテンツ */}
@@ -309,6 +365,47 @@ export const App: React.FC = () => {
             >
               <X className="w-3.5 h-3.5" />
             </button>
+          </div>
+        )}
+
+        {!online && (
+          <div
+            role="status"
+            className="bg-slate-100 border border-slate-300 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-700 font-medium"
+          >
+            <WifiOff className="w-4 h-4 text-slate-500 shrink-0" />
+            <span>
+              オフラインで動作中です。データはこのブラウザ内に保存され、そのまま確認・編集できます。
+            </span>
+          </div>
+        )}
+
+        {applyPwaUpdate && (
+          <div
+            role="status"
+            className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-900"
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <RefreshCw className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>新しいバージョンの SubTrack が利用可能です</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={applyPwaUpdate}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors"
+              >
+                今すぐ更新
+              </button>
+              <button
+                type="button"
+                onClick={() => setApplyPwaUpdate(null)}
+                aria-label="更新通知を閉じる"
+                className="p-1 rounded-lg hover:bg-emerald-100 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 

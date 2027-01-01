@@ -230,4 +230,46 @@ describe('App persistence and multi-tab sync', () => {
     expect(screen.getByText('既存メモ保持テスト')).toBeInTheDocument();
     expect(screen.getByText('¥1,490')).toBeInTheDocument();
   });
+
+  it('toggles offline status banner on offline and online events', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    render(<App />);
+
+    expect(screen.queryByText(/オフラインで動作中です/)).not.toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    expect(screen.getByText(/オフラインで動作中です/)).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(screen.queryByText(/オフラインで動作中です/)).not.toBeInTheDocument();
+  });
+
+  it('shows install button on beforeinstallprompt and calls prompt on click', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    render(<App />);
+
+    expect(screen.queryByRole('button', { name: 'アプリをインストール' })).not.toBeInTheDocument();
+
+    const promptMock = vi.fn().mockResolvedValue(undefined);
+    const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      platforms: ['web'],
+      userChoice: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
+      prompt: promptMock,
+    });
+
+    act(() => {
+      window.dispatchEvent(installEvent);
+    });
+
+    const installButton = screen.getByRole('button', { name: 'アプリをインストール' });
+    await user.click(installButton);
+
+    expect(promptMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'アプリをインストール' })).not.toBeInTheDocument();
+  });
 });

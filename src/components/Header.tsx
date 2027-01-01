@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, FileSpreadsheet, Sparkles, Calendar, Download } from 'lucide-react';
+import { Plus, FileSpreadsheet, Sparkles, Calendar, Download, Smartphone } from 'lucide-react';
 
 interface HeaderProps {
   onOpenAddModal: () => void;
@@ -8,6 +8,8 @@ interface HeaderProps {
   onOpenCalendarModal: () => void;
   onOpenBackupModal: () => void;
   wasteCount: number;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -17,6 +19,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCalendarModal,
   onOpenBackupModal,
   wasteCount,
+  canInstallApp = false,
+  onInstallApp,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
@@ -98,6 +102,19 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Download className="w-5 h-5" />
             </button>
+
+            {/* アプリインストールボタン (PWA対応環境のみ) */}
+            {canInstallApp && onInstallApp && (
+              <button
+                type="button"
+                onClick={onInstallApp}
+                aria-label="アプリをインストール"
+                className="p-2 text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition-colors"
+                title="ホーム画面・デスクトップにアプリとしてインストール"
+              >
+                <Smartphone className="w-5 h-5" />
+              </button>
+            )}
 
             {/* 新規登録ボタン */}
             <button
