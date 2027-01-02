@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../App';
-import { STORAGE_KEY, CORRUPTED_BACKUP_KEY } from '../../utils/storage';
+import { STORAGE_KEY, CORRUPTED_BACKUP_KEY, EXCHANGE_RATES_STORAGE_KEY } from '../../utils/storage';
 import { formatLocalDate } from '../../utils/calculations';
 
 describe('App persistence and multi-tab sync', () => {
@@ -334,5 +334,54 @@ describe('App persistence and multi-tab sync', () => {
 
     expect(promptMock).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'アプリをインストール' })).not.toBeInTheDocument();
+  });
+
+  it('restores subscriptions and custom exchange rates from a v2 JSON backup via BackupModal', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'データ管理・バックアップを開く' }));
+
+    const fileInput = document.querySelector('input[type="file"][accept=".json"]') as HTMLInputElement;
+    const backupFile = new File(
+      [
+        JSON.stringify({
+          version: 2,
+          exportedAt: '2027-01-02T00:00:00.000Z',
+          subscriptions: [
+            {
+              id: 'restored-usd',
+              name: 'Claude Pro',
+              price: 20,
+              currency: 'USD',
+              cycle: 'monthly',
+              category: 'software',
+              status: 'active',
+              nextBillingDate: '2027-02-01',
+              paymentMethod: 'Card',
+              usageFrequency: 'daily',
+              satisfaction: 5,
+              notifyDaysBefore: 3,
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          exchangeRates: { JPY: 1, USD: 160, EUR: 170 },
+        }),
+      ],
+      'backup-v2.json',
+      { type: 'application/json' }
+    );
+
+    await user.upload(fileInput, backupFile);
+
+    expect(await screen.findByText('合計 1 件登録')).toBeInTheDocument();
+    expect(screen.getByText(/1 USD = ¥160 \/ 1 EUR = ¥170/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(EXCHANGE_RATES_STORAGE_KEY) || '{}')).toEqual({
+      JPY: 1,
+      USD: 160,
+      EUR: 170,
+    });
   });
 });

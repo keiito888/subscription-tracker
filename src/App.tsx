@@ -287,12 +287,28 @@ export const App: React.FC = () => {
   };
 
   // バックアップ復元
-  const handleRestore = (restored: Subscription[]): boolean => {
+  const handleRestore = (
+    restored: Subscription[],
+    restoredExchangeRates?: Record<Currency, number>
+  ): boolean => {
     const saved = applySubscriptionsUpdate(() => restored);
-    if (saved) {
-      setIsDataCorrupted(false);
+    if (!saved) {
+      return false;
     }
-    return saved;
+    setIsDataCorrupted(false);
+    if (restoredExchangeRates) {
+      const sanitized = sanitizeExchangeRates(restoredExchangeRates);
+      setExchangeRates(sanitized);
+      const ratesSaved = saveExchangeRates(sanitized);
+      if (!ratesSaved) {
+        showToast(
+          '為替レートの保存に失敗しました。ブラウザの保存容量やプライベートモード設定を確認してください。',
+          'error'
+        );
+        return false;
+      }
+    }
+    return true;
   };
 
   // 編集モーダルを開く
@@ -528,6 +544,7 @@ export const App: React.FC = () => {
         isOpen={isBackupOpen}
         onClose={() => setIsBackupOpen(false)}
         subscriptions={subscriptions}
+        exchangeRates={exchangeRates}
         onRestore={handleRestore}
         onNotify={showToast}
       />

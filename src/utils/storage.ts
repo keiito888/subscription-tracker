@@ -251,6 +251,76 @@ export function parseSubscriptionsBackup(
   return { valid, skippedCount };
 }
 
+export interface BackupFileV2 {
+  version: 2;
+  exportedAt: string;
+  subscriptions: Subscription[];
+  exchangeRates?: Record<Currency, number>;
+}
+
+export interface ParsedBackupFile {
+  valid: Subscription[];
+  skippedCount: number;
+  totalInputCount: number;
+  exchangeRates?: Record<Currency, number>;
+}
+
+/**
+ * JSONバックアップ出力用ペイロードを構築（v2: 為替レート設定を同梱）
+ */
+export function buildBackupJsonPayload(
+  subscriptions: Subscription[],
+  exchangeRates?: Record<Currency, number>
+): BackupFileV2 {
+  const payload: BackupFileV2 = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    subscriptions,
+  };
+  if (exchangeRates) {
+    payload.exchangeRates = sanitizeExchangeRates(exchangeRates);
+  }
+  return payload;
+}
+
+/**
+ * JSONバックアップファイルを検証・正規化（v2 オブジェクト形式・旧配列形式の両対応）
+ */
+export function parseBackupFile(raw: unknown): ParsedBackupFile | null {
+  if (Array.isArray(raw)) {
+    const parsed = parseSubscriptionsBackup(raw);
+    if (!parsed) return null;
+    return {
+      valid: parsed.valid,
+      skippedCount: parsed.skippedCount,
+      totalInputCount: raw.length,
+    };
+  }
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.subscriptions)) {
+    return null;
+  }
+  const parsed = parseSubscriptionsBackup(obj.subscriptions);
+  if (!parsed) return null;
+  let exchangeRates: Record<Currency, number> | undefined;
+  if (
+    obj.exchangeRates &&
+    typeof obj.exchangeRates === 'object' &&
+    !Array.isArray(obj.exchangeRates)
+  ) {
+    exchangeRates = sanitizeExchangeRates(obj.exchangeRates);
+  }
+  return {
+    valid: parsed.valid,
+    skippedCount: parsed.skippedCount,
+    totalInputCount: obj.subscriptions.length,
+    exchangeRates,
+  };
+}
+
 /**
  * Excel 数式インジェクション対策付き CSV セルエスケープ
  */
@@ -518,10 +588,14 @@ export function saveSubscriptions(subscriptions: Subscription[]): boolean {
 }
 
 /**
- * JSONファイルとしてエクスポート
+ * JSONファイルとしてエクスポート（為替レート設定を同梱）
  */
-export function exportSubscriptionsAsJson(subscriptions: Subscription[]): void {
-  const jsonStr = JSON.stringify(subscriptions, null, 2);
+export function exportSubscriptionsAsJson(
+  subscriptions: Subscription[],
+  exchangeRates?: Record<Currency, number>
+): void {
+  const payload = buildBackupJsonPayload(subscriptions, exchangeRates);
+  const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

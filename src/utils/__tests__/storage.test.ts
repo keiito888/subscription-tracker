@@ -7,6 +7,8 @@ import {
   getSafeHttpUrl,
   sanitizeSubscriptionRecord,
   parseSubscriptionsBackup,
+  buildBackupJsonPayload,
+  parseBackupFile,
   escapeCsvCell,
   buildSubscriptionsCsv,
   loadSubscriptions,
@@ -104,6 +106,46 @@ describe('storage: URL sanitization & backup validation', () => {
     expect(result?.valid[0].id).toBe('dup-id');
     expect(result?.valid[1].id).not.toBe('dup-id');
     expect(new Set(result?.valid.map((s) => s.id)).size).toBe(2);
+  });
+
+  it('builds and parses v2 backup payloads with optional exchange rates and legacy arrays', () => {
+    const sampleSub = sanitizeSubscriptionRecord({
+      id: 'sub-v2',
+      name: 'Claude Pro',
+      price: 20,
+      currency: 'USD',
+      nextBillingDate: '2026-06-01',
+    })!;
+
+    const payload = buildBackupJsonPayload([sampleSub], { JPY: 1, USD: 158, EUR: 172 });
+    expect(payload.version).toBe(2);
+    expect(payload.exchangeRates).toEqual({ JPY: 1, USD: 158, EUR: 172 });
+    expect(payload.subscriptions).toHaveLength(1);
+
+    const parsedV2 = parseBackupFile(payload);
+    expect(parsedV2).not.toBeNull();
+    expect(parsedV2?.valid).toHaveLength(1);
+    expect(parsedV2?.exchangeRates).toEqual({ JPY: 1, USD: 158, EUR: 172 });
+    expect(parsedV2?.totalInputCount).toBe(1);
+
+    const parsedNoRates = parseBackupFile({
+      version: 2,
+      subscriptions: [{ name: 'Spotify', price: 980, nextBillingDate: '2026-06-01' }],
+    });
+    expect(parsedNoRates?.valid).toHaveLength(1);
+    expect(parsedNoRates?.exchangeRates).toBeUndefined();
+
+    const parsedLegacy = parseBackupFile([
+      { name: 'Legacy App', price: 500, nextBillingDate: '2026-06-01' },
+      { name: '', price: 500 },
+    ]);
+    expect(parsedLegacy?.valid).toHaveLength(1);
+    expect(parsedLegacy?.skippedCount).toBe(1);
+    expect(parsedLegacy?.totalInputCount).toBe(2);
+    expect(parsedLegacy?.exchangeRates).toBeUndefined();
+
+    expect(parseBackupFile({ version: 2, subscriptions: 'not-array' })).toBeNull();
+    expect(parseBackupFile(null)).toBeNull();
   });
 });
 

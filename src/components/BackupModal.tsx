@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
-import type { Subscription } from '../types/subscription';
+import type { Currency, Subscription } from '../types/subscription';
 import {
   exportSubscriptionsAsJson,
   exportSubscriptionsAsCsv,
   getInitialSampleData,
-  parseSubscriptionsBackup,
+  parseBackupFile,
 } from '../utils/storage';
 import {
   X,
@@ -23,7 +23,8 @@ interface BackupModalProps {
   isOpen: boolean;
   onClose: () => void;
   subscriptions: Subscription[];
-  onRestore: (subs: Subscription[]) => boolean | void;
+  exchangeRates?: Record<Currency, number>;
+  onRestore: (subs: Subscription[], restoredExchangeRates?: Record<Currency, number>) => boolean | void;
   onNotify: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -33,6 +34,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   isOpen,
   onClose,
   subscriptions,
+  exchangeRates,
   onRestore,
   onNotify,
 }) => {
@@ -56,24 +58,29 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     reader.onload = (event) => {
       try {
         const parsed: unknown = JSON.parse(event.target?.result as string);
-        const result = parseSubscriptionsBackup(parsed);
+        const result = parseBackupFile(parsed);
         if (!result) {
           setErrorMsg('無効なデータ形式です。SubTrack で出力した JSON バックアップファイルを選択してください。');
           return;
         }
-        if (Array.isArray(parsed) && parsed.length > 0 && result.valid.length === 0) {
+        if (result.totalInputCount > 0 && result.valid.length === 0) {
           setErrorMsg('有効なサブスクデータが見つかりませんでした。ファイル内容をご確認ください。');
           return;
         }
 
-        const saved = onRestore(result.valid);
+        const saved = result.exchangeRates
+          ? onRestore(result.valid, result.exchangeRates)
+          : onRestore(result.valid);
         if (saved === false) {
           return;
         }
-        const msg =
-          result.skippedCount > 0
-            ? `${result.valid.length}件のデータを復元しました（不正な ${result.skippedCount}件はスキップされました）。`
-            : `${result.valid.length}件のデータの復元が完了しました！`;
+        const skipNote =
+          result.skippedCount > 0 ? `（不正な ${result.skippedCount}件はスキップされました）` : '';
+        const msg = result.exchangeRates
+          ? `${result.valid.length}件のデータと為替レート設定を復元しました！${skipNote}`
+          : result.skippedCount > 0
+          ? `${result.valid.length}件のデータを復元しました${skipNote}。`
+          : `${result.valid.length}件のデータの復元が完了しました！`;
         onNotify(msg, 'success');
         handleClose();
       } catch (err) {
@@ -155,7 +162,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  exportSubscriptionsAsJson(subscriptions);
+                  exportSubscriptionsAsJson(subscriptions, exchangeRates);
                   onNotify('JSONバックアップをダウンロードしました。', 'success');
                 }}
                 className="flex items-center justify-center gap-2 px-3 py-2 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
@@ -182,7 +189,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
             <span className="text-xs font-bold text-slate-700">バックアップの復元</span>
             <p className="text-xs text-slate-500">
-              保存したJSONファイルを選択して登録データを復元します。
+              保存したJSONファイルを選択して登録データと為替レート設定を復元します（旧形式の配列JSONにも対応）。
             </p>
             <div>
               <input

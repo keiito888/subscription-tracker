@@ -126,4 +126,45 @@ describe('BackupModal', () => {
     expect(onNotify).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('restores v2 JSON backup including custom exchange rates', async () => {
+    const user = userEvent.setup();
+    const onRestore = vi.fn().mockReturnValue(true);
+    const onNotify = vi.fn();
+    const onClose = vi.fn();
+
+    const { container } = render(
+      <BackupModal
+        isOpen={true}
+        onClose={onClose}
+        subscriptions={[]}
+        onRestore={onRestore}
+        onNotify={onNotify}
+      />
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const v2File = new File(
+      [
+        JSON.stringify({
+          version: 2,
+          exportedAt: '2027-01-02T00:00:00.000Z',
+          subscriptions: [{ id: 's1', name: 'Claude Pro', price: 20, currency: 'USD', nextBillingDate: '2027-02-01' }],
+          exchangeRates: { JPY: 1, USD: 162, EUR: 175 },
+        }),
+      ],
+      'backup-v2.json',
+      { type: 'application/json' }
+    );
+
+    await user.upload(fileInput, v2File);
+
+    await waitFor(() => {
+      expect(onRestore).toHaveBeenCalledTimes(1);
+    });
+    expect(onRestore.mock.calls[0][0]).toHaveLength(1);
+    expect(onRestore.mock.calls[0][1]).toEqual({ JPY: 1, USD: 162, EUR: 175 });
+    expect(onNotify).toHaveBeenCalledWith('1件のデータと為替レート設定を復元しました！', 'success');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
