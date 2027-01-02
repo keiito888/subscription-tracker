@@ -194,6 +194,69 @@ describe('App persistence and multi-tab sync', () => {
     expect(screen.getByRole('heading', { level: 4, name: 'Rakuten Sub' })).toBeInTheDocument();
   });
 
+  it('filters subscription list when clicking a category summary button and stays synced with category select', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: 'cat-1',
+          name: 'Video Sub',
+          price: 1500,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'video',
+          status: 'active',
+          nextBillingDate: '2027-02-01',
+          paymentMethod: '楽天カード',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'cat-2',
+          name: 'Music Sub',
+          price: 980,
+          currency: 'JPY',
+          cycle: 'monthly',
+          category: 'music',
+          status: 'active',
+          nextBillingDate: '2027-02-05',
+          paymentMethod: '楽天カード',
+          usageFrequency: 'daily',
+          satisfaction: 5,
+          notifyDaysBefore: 3,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ])
+    );
+
+    render(<App />);
+
+    const videoBtn = screen.getByRole('button', { name: /動画・配信/ });
+    const categorySelect = screen.getByLabelText('カテゴリで絞り込み');
+
+    await user.click(videoBtn);
+    expect(videoBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(categorySelect).toHaveValue('video');
+    expect(screen.getByRole('heading', { level: 4, name: 'Video Sub' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 4, name: 'Music Sub' })).not.toBeInTheDocument();
+
+    await user.click(videoBtn);
+    expect(videoBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(categorySelect).toHaveValue('all');
+    expect(screen.getByRole('heading', { level: 4, name: 'Music Sub' })).toBeInTheDocument();
+
+    await user.selectOptions(categorySelect, 'music');
+    expect(screen.getByRole('button', { name: /音楽・ポッドキャスト/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
   it('updates an existing subscription diff while adding new ones from MoneyForward sample CSV', async () => {
     const user = userEvent.setup();
     localStorage.setItem(

@@ -153,4 +153,32 @@ describe('Dashboard', () => {
     await user.click(screen.getByRole('button', { name: '絞り込み解除' }));
     expect(onSelectPaymentMethod).toHaveBeenCalledWith('all');
   });
+
+  it('displays category breakdown as filter buttons and notifies selection and clear', async () => {
+    vi.useRealTimers();
+    const user = userEvent.setup();
+    const onSelectCategory = vi.fn();
+    const subs: Subscription[] = [
+      makeSub({ id: '1', name: 'Netflix', category: 'video', price: 1500, cycle: 'monthly' }),
+      makeSub({ id: '2', name: 'Spotify', category: 'music', price: 1000, cycle: 'monthly' }),
+    ];
+
+    render(
+      <Dashboard
+        subscriptions={subs}
+        selectedCategory="video"
+        onSelectCategory={onSelectCategory}
+        onOpenWasteModal={vi.fn()}
+      />
+    );
+
+    const videoBtn = screen.getByRole('button', { name: /動画・配信/ });
+    expect(videoBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: /音楽・ポッドキャスト/ }));
+    expect(onSelectCategory).toHaveBeenCalledWith('music');
+
+    await user.click(screen.getByRole('button', { name: '絞り込み解除' }));
+    expect(onSelectCategory).toHaveBeenCalledWith('all');
+  });
 });

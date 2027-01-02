@@ -15,6 +15,8 @@ import { Search, Plus, Sparkles, AlertCircle } from 'lucide-react';
 interface SubscriptionListProps {
   subscriptions: Subscription[];
   exchangeRates?: Record<Currency, number>;
+  selectedCategory?: Category | 'all';
+  onSelectCategory?: (category: Category | 'all') => void;
   selectedPaymentMethod?: string;
   onSelectPaymentMethod?: (paymentMethod: string) => void;
   onEdit: (sub: Subscription) => void;
@@ -29,6 +31,8 @@ type SortOption = 'date_asc' | 'date_desc' | 'price_desc' | 'price_asc' | 'satis
 export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   subscriptions,
   exchangeRates = DEFAULT_EXCHANGE_RATES,
+  selectedCategory,
+  onSelectCategory,
   selectedPaymentMethod,
   onSelectPaymentMethod,
   onEdit,
@@ -38,9 +42,12 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
+  const [internalCategory, setInternalCategory] = useState<Category | 'all'>('all');
   const [internalPaymentMethod, setInternalPaymentMethod] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('date_asc');
+
+  const currentCategory = selectedCategory ?? internalCategory;
+  const handleCategoryChange = onSelectCategory ?? setInternalCategory;
 
   const paymentMethods = useMemo(() => {
     const unique = new Set<string>();
@@ -111,8 +118,8 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
         }
 
         // カテゴリフィルター
-        if (selectedCategory !== 'all') {
-          if (sub.category !== selectedCategory) return false;
+        if (currentCategory !== 'all') {
+          if (sub.category !== currentCategory) return false;
         }
 
         // 決済方法フィルター
@@ -148,7 +155,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             return 0;
         }
       });
-  }, [subscriptions, searchQuery, activeTab, selectedCategory, effectivePaymentMethod, sortBy, exchangeRates]);
+  }, [subscriptions, searchQuery, activeTab, currentCategory, effectivePaymentMethod, sortBy, exchangeRates]);
 
   return (
     <div className="space-y-4">
@@ -174,8 +181,8 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             <div className="relative">
               <select
                 aria-label="カテゴリで絞り込み"
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value as Category | 'all')}
+                value={currentCategory}
+                onChange={(e) => handleCategoryChange(e.target.value as Category | 'all')}
                 className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="all">すべてのカテゴリ</option>

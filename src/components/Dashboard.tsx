@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Currency, Subscription } from '../types/subscription';
+import type { Category, Currency, Subscription } from '../types/subscription';
 import {
   getMonthlyEquivalentJpy,
   getYearlyEquivalentJpy,
@@ -28,6 +28,8 @@ interface DashboardProps {
   subscriptions: Subscription[];
   exchangeRates?: Record<Currency, number>;
   onUpdateExchangeRates?: (rates: Record<Currency, number>) => void;
+  selectedCategory?: Category | 'all';
+  onSelectCategory?: (category: Category | 'all') => void;
   selectedPaymentMethod?: string;
   onSelectPaymentMethod?: (paymentMethod: string) => void;
   onOpenWasteModal: () => void;
@@ -39,6 +41,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
   subscriptions,
   exchangeRates = DEFAULT_EXCHANGE_RATES,
   onUpdateExchangeRates,
+  selectedCategory = 'all',
+  onSelectCategory,
   selectedPaymentMethod = 'all',
   onSelectPaymentMethod,
   onOpenWasteModal,
@@ -87,7 +91,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const sortedCategories = Object.entries(categoryTotals)
     .map(([catKey, data]) => ({
-      catKey,
+      catKey: catKey as Category,
       info: CATEGORIES[catKey as keyof typeof CATEGORIES] || CATEGORIES.other,
       total: data.total,
       count: data.count,
@@ -405,9 +409,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* カテゴリ別内訳 */}
       {sortedCategories.length > 0 && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-800 mb-3 flex flex-wrap items-center justify-between gap-2">
             <span>カテゴリ別支出割合</span>
-            <span className="text-xs font-normal text-slate-500">月額換算ベース</span>
+            {selectedCategory !== 'all' && onSelectCategory ? (
+              <button
+                type="button"
+                onClick={() => onSelectCategory('all')}
+                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+              >
+                絞り込み解除
+              </button>
+            ) : (
+              <span className="text-xs font-normal text-slate-500">
+                {onSelectCategory ? '月額換算ベース（クリックで絞り込み）' : '月額換算ベース'}
+              </span>
+            )}
           </h3>
 
           {/* ビジュアル積層バー */}
@@ -424,26 +440,53 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           {/* カテゴリごとのリスト */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {sortedCategories.map(({ catKey, info, total, count, percent }) => (
-              <div
-                key={catKey}
-                className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between"
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <div
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: info.color }}
-                  />
-                  <span className="text-xs font-semibold text-slate-700 truncate">{info.name}</span>
+            {sortedCategories.map(({ catKey, info, total, count, percent }) => {
+              const isSelected = selectedCategory === catKey;
+              const content = (
+                <>
+                  <div className="flex items-center gap-2 mb-1">
+                    <div
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: info.color }}
+                    />
+                    <span className="text-xs font-semibold text-slate-700 truncate">{info.name}</span>
+                  </div>
+                  <div className="flex items-baseline justify-between mt-1">
+                    <span className="text-sm font-bold text-slate-900">{formatCurrency(total)}/月</span>
+                    <span className="text-[11px] text-slate-400">
+                      {count}件 ({percent.toFixed(0)}%)
+                    </span>
+                  </div>
+                </>
+              );
+
+              if (onSelectCategory) {
+                return (
+                  <button
+                    key={catKey}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectCategory(catKey)}
+                    className={`text-left p-2.5 rounded-xl border transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                      isSelected
+                        ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
+                        : 'border-slate-100 bg-slate-50/50 hover:border-slate-300'
+                    }`}
+                  >
+                    {content}
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={catKey}
+                  className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between"
+                >
+                  {content}
                 </div>
-                <div className="flex items-baseline justify-between mt-1">
-                  <span className="text-sm font-bold text-slate-900">{formatCurrency(total)}/月</span>
-                  <span className="text-[11px] text-slate-400">
-                    {count}件 ({percent.toFixed(0)}%)
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

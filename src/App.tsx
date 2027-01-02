@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import type { Currency, Subscription } from './types/subscription';
+import type { Category, Currency, Subscription } from './types/subscription';
 import { DEFAULT_EXCHANGE_RATES } from './utils/constants';
 import {
   STORAGE_KEY,
@@ -67,6 +67,7 @@ export const App: React.FC = () => {
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [pendingDeleteSub, setPendingDeleteSub] = useState<Subscription | null>(null);
   const [isRollForwardConfirmOpen, setIsRollForwardConfirmOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
   const [online, setOnline] = useState<boolean>(() => isOnline());
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
@@ -323,6 +324,10 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleSelectCategoryFromDashboard = useCallback((category: Category | 'all') => {
+    setSelectedCategory((prev) => (category === 'all' || prev === category ? 'all' : category));
+  }, []);
+
   const handleSelectPaymentMethodFromDashboard = useCallback((method: string) => {
     setSelectedPaymentMethod((prev) => (method === 'all' || prev === method ? 'all' : method));
   }, []);
@@ -414,6 +419,8 @@ export const App: React.FC = () => {
           subscriptions={subscriptions}
           exchangeRates={exchangeRates}
           onUpdateExchangeRates={handleUpdateExchangeRates}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleSelectCategoryFromDashboard}
           selectedPaymentMethod={selectedPaymentMethod}
           onSelectPaymentMethod={handleSelectPaymentMethodFromDashboard}
           onOpenWasteModal={() => setIsWasteOpen(true)}
@@ -435,6 +442,8 @@ export const App: React.FC = () => {
           <SubscriptionList
             subscriptions={subscriptions}
             exchangeRates={exchangeRates}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
             selectedPaymentMethod={selectedPaymentMethod}
             onSelectPaymentMethod={setSelectedPaymentMethod}
             onEdit={handleOpenEdit}
