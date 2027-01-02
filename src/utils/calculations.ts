@@ -395,6 +395,135 @@ export function aggregateByPaymentMethod(
     );
 }
 
+export interface CashflowEvent {
+  subscription: Subscription;
+  date: string; // YYYY-MM-DD
+  amountJpy: number;
+  isLumpSum: boolean; // yearly | quarterly
+}
+
+export interface MonthlyCashflowBucket {
+  monthKey: string; // YYYY-MM
+  year: number;
+  month: number; // 1-12
+  totalJpy: number;
+  events: CashflowEvent[];
+  hasLumpSum: boolean;
+}
+
+export interface CashflowForecast {
+  months: MonthlyCashflowBucket[];
+  totalJpy: number;
+  averageMonthlyJpy: number;
+  maxMonthlyJpy: number;
+  peakMonthKey: string | null;
+}
+
+/**
+ * 今後 monthCount ヶ月分の実引き落とし予定（キャッシュフロー予測）を算出（JPY換算）
+ */
+export function buildMonthlyCashflowForecast(
+  subscriptions: Subscription[],
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES,
+  referenceDate: Date = new Date(),
+  monthCount = 12
+): CashflowForecast {
+  const safeMonthCount = Math.max(1, Math.floor(monthCount));
+  const startYear = referenceDate.getFullYear();
+  const startMonthIndex = referenceDate.getMonth();
+  const months: MonthlyCashflowBucket[] = [];
+  const bucketMap = new Map<string, MonthlyCashflowBucket>();
+
+  for (let i = 0; i < safeMonthCount; i++) {
+    const d = new Date(startYear, startMonthIndex + i, 1);
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1;
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+    const bucket: MonthlyCashflowBucket = {
+      monthKey,
+      year,
+      month,
+      totalJpy: 0,
+      events: [],
+      hasLumpSum: false,
+    };
+    months.push(bucket);
+    bucketMap.set(monthKey, bucket);
+  }
+
+  const firstBucket = months[0];
+  const lastBucket = months[months.length - 1];
+  const windowStartStr = `${firstBucket.monthKey}-01`;
+  const lastDay = new Date(lastBucket.year, lastBucket.month, 0).getDate();
+  const windowEndStr = `${lastBucket.monthKey}-${String(lastDay).padStart(2, '0')}`;
+
+  for (const sub of subscriptions) {
+    if (!isActiveSubscription(sub)) continue;
+    const parsedNext = parseDateParts(sub.nextBillingDate);
+    if (!parsedNext) continue;
+
+    const normalizedNext = formatLocalDate(
+      new Date(parsedNext.year, parsedNext.month - 1, parsedNext.day)
+    );
+    const isOverdueActive =
+      sub.status === 'active' && getDaysUntilNextBilling(normalizedNext, referenceDate) < 0;
+    let cursor = isOverdueActive
+      ? rollForwardBillingDate({ ...sub, nextBillingDate: normalizedNext }, referenceDate)
+      : normalizedNext;
+    const anchorDay = getBillingAnchorDay(sub) ?? parsedNext.day;
+    const amountJpy = toJpyEquivalent(sub.price, sub.currency, rates);
+    const isLumpSum = sub.cycle === 'yearly' || sub.cycle === 'quarterly';
+
+    for (let guard = 0; guard < 100 && cursor <= windowEndStr; guard++) {
+      if (cursor >= windowStartStr) {
+        const bucket = bucketMap.get(cursor.slice(0, 7));
+        if (bucket) {
+          bucket.events.push({ subscription: sub, date: cursor, amountJpy, isLumpSum });
+          bucket.totalJpy += amountJpy;
+          if (isLumpSum) {
+            bucket.hasLumpSum = true;
+          }
+        }
+        if (sub.status === 'canceling') {
+          break;
+        }
+      } else if (sub.status !== 'active') {
+        break;
+      }
+
+      const nextCursor = advanceBillingDate(cursor, sub.cycle, anchorDay);
+      if (nextCursor === cursor) break;
+      cursor = nextCursor;
+    }
+  }
+
+  let totalJpy = 0;
+  let maxMonthlyJpy = 0;
+  let peakMonthKey: string | null = null;
+
+  for (const bucket of months) {
+    bucket.events.sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        b.amountJpy - a.amountJpy ||
+        a.subscription.name.localeCompare(b.subscription.name, 'ja')
+    );
+    totalJpy += bucket.totalJpy;
+    if (bucket.totalJpy > maxMonthlyJpy) {
+      maxMonthlyJpy = bucket.totalJpy;
+      peakMonthKey = bucket.monthKey;
+    }
+  }
+
+  return {
+    months,
+    totalJpy,
+    averageMonthlyJpy: Math.round(totalJpy / months.length),
+    maxMonthlyJpy,
+    peakMonthKey,
+  };
+}
+
 /**
  * 通貨フォーマット (JPY, USD, EUR)
  */

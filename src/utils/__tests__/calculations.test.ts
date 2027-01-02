@@ -22,6 +22,7 @@ import {
   formatCurrency,
   normalizePaymentMethod,
   aggregateByPaymentMethod,
+  buildMonthlyCashflowForecast,
   UNSET_PAYMENT_METHOD,
 } from '../calculations';
 
@@ -259,5 +260,106 @@ describe('calculations: payment method aggregation', () => {
       count: 1,
     });
     expect(summaries.reduce((acc, s) => acc + s.percent, 0)).toBeCloseTo(100, 5);
+  });
+});
+
+describe('calculations: 12-month cashflow forecast', () => {
+  const refDate = new Date(2026, 5, 10); // 2026-06-10 local
+
+  it('projects monthly, yearly, quarterly, weekly, overdue, canceling, and foreign currency billing events', () => {
+    const subs: Subscription[] = [
+      makeSub({
+        id: 'monthly-anchor',
+        name: 'Monthly End',
+        price: 1000,
+        cycle: 'monthly',
+        firstBillingDate: '2026-01-31',
+        nextBillingDate: '2026-04-30', // overdue -> rolls forward to 2026-06-30
+      }),
+      makeSub({
+        id: 'yearly-usd',
+        name: 'Annual Tool',
+        price: 100,
+        currency: 'USD', // 16,000 JPY
+        cycle: 'yearly',
+        nextBillingDate: '2026-09-15',
+      }),
+      makeSub({
+        id: 'quarterly-jpy',
+        name: 'Quarterly Box',
+        price: 3000,
+        cycle: 'quarterly',
+        nextBillingDate: '2026-07-01',
+      }),
+      makeSub({
+        id: 'canceling-once',
+        name: 'Canceling App',
+        price: 500,
+        cycle: 'monthly',
+        status: 'canceling',
+        nextBillingDate: '2026-06-20',
+      }),
+      makeSub({
+        id: 'weekly-app',
+        name: 'Weekly Plan',
+        price: 200,
+        cycle: 'weekly',
+        nextBillingDate: '2026-06-24', // 6/24 in Jun (1x), Jul has 7/1,8,15,22,29 (5x)
+      }),
+      makeSub({
+        id: 'inactive-canceled',
+        name: 'Old App',
+        price: 9999,
+        status: 'canceled',
+        nextBillingDate: '2026-06-15',
+      }),
+      makeSub({
+        id: 'past-trial',
+        name: 'Old Trial',
+        price: 1000,
+        status: 'trial',
+        nextBillingDate: '2026-05-01',
+      }),
+    ];
+
+    const forecast = buildMonthlyCashflowForecast(subs, { JPY: 1, USD: 160, EUR: 170 }, refDate, 12);
+    expect(forecast.months).toHaveLength(12);
+    expect(forecast.months[0].monthKey).toBe('2026-06');
+    expect(forecast.months[11].monthKey).toBe('2027-05');
+
+    // 2026-06: Monthly End (1000 on 6/30) + Canceling App (500 on 6/20) + Weekly Plan (200 on 6/24)
+    expect(forecast.months[0].totalJpy).toBe(1700);
+    expect(forecast.months[0].hasLumpSum).toBe(false);
+
+    // 2026-07: Monthly End (1000 on 7/31) + Quarterly Box (3000 on 7/1) + Weekly Plan (1000 = 5x200)
+    const july = forecast.months[1];
+    expect(july.monthKey).toBe('2026-07');
+    expect(july.totalJpy).toBe(5000);
+    expect(july.hasLumpSum).toBe(true);
+    expect(july.events.some((e) => e.subscription.id === 'canceling-once')).toBe(false);
+    expect(july.events.some((e) => e.date === '2026-07-31')).toBe(true);
+
+    // 2026-09: Annual Tool (16000) + Monthly End (1000) + Weekly Plan (4x200 = 800 on 9/2,9,16,23,30 -> 5x200 = 1000)
+    const sept = forecast.months[3];
+    expect(sept.monthKey).toBe('2026-09');
+    expect(sept.hasLumpSum).toBe(true);
+    expect(sept.totalJpy).toBe(18000);
+    expect(forecast.peakMonthKey).toBe('2026-09');
+    expect(forecast.maxMonthlyJpy).toBe(18000);
+
+    // 2027-02: month-end anchor clamps 31 -> 28, then 2027-03 restores 31
+    expect(
+      forecast.months
+        .find((m) => m.monthKey === '2027-02')
+        ?.events.some((e) => e.date === '2027-02-28')
+    ).toBe(true);
+    expect(
+      forecast.months
+        .find((m) => m.monthKey === '2027-03')
+        ?.events.some((e) => e.date === '2027-03-31')
+    ).toBe(true);
+
+    expect(forecast.totalJpy).toBe(forecast.months.reduce((acc, m) => acc + m.totalJpy, 0));
+    expect(forecast.averageMonthlyJpy).toBe(Math.round(forecast.totalJpy / 12));
   });
 });

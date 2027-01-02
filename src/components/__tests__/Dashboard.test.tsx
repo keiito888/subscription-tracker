@@ -181,4 +181,31 @@ describe('Dashboard', () => {
     await user.click(screen.getByRole('button', { name: '絞り込み解除' }));
     expect(onSelectCategory).toHaveBeenCalledWith('all');
   });
+
+  it('renders 12-month cashflow forecast and toggles month breakdown on click', async () => {
+    vi.useRealTimers();
+    vi.setSystemTime(new Date(2026, 5, 10, 12, 0, 0));
+    const user = userEvent.setup();
+    const subs: Subscription[] = [
+      makeSub({ id: 'm1', name: 'Monthly App', price: 1000, cycle: 'monthly', nextBillingDate: '2026-06-15' }),
+      makeSub({ id: 'y1', name: 'Yearly Suite', price: 12000, cycle: 'yearly', nextBillingDate: '2026-09-20' }),
+    ];
+
+    render(<Dashboard subscriptions={subs} onOpenWasteModal={vi.fn()} />);
+
+    expect(screen.getByText('今後12ヶ月の支払い予定')).toBeInTheDocument();
+    expect(screen.getByText(/最大:/)).toBeInTheDocument();
+
+    const septBtn = screen.getByRole('button', { name: /2026年9月 ¥13,000 \(2件\)/ });
+    await user.click(septBtn);
+
+    expect(septBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('2026年9月の引き落とし予定 (2件 / 合計 ¥13,000)')).toBeInTheDocument();
+    expect(screen.getByText('Yearly Suite')).toBeInTheDocument();
+    expect(screen.getByText('年払い')).toBeInTheDocument();
+
+    await user.click(septBtn);
+    expect(septBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/2026年9月の引き落とし予定/)).not.toBeInTheDocument();
+  });
 });

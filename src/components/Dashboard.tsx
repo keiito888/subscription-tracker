@@ -10,8 +10,14 @@ import {
   isWasteCandidate,
   isOverdueSubscription,
   aggregateByPaymentMethod,
+  buildMonthlyCashflowForecast,
 } from '../utils/calculations';
-import { CATEGORIES, DEFAULT_EXCHANGE_RATES, PAYMENT_METHOD_COLORS } from '../utils/constants';
+import {
+  CATEGORIES,
+  CYCLE_LABELS,
+  DEFAULT_EXCHANGE_RATES,
+  PAYMENT_METHOD_COLORS,
+} from '../utils/constants';
 import { getSafeHttpUrl } from '../utils/storage';
 import {
   CreditCard,
@@ -37,6 +43,16 @@ interface DashboardProps {
   onRollForwardOverdue?: () => void;
 }
 
+function formatCompactYen(amount: number): string {
+  if (amount <= 0) return '¥0';
+  if (amount >= 10000) {
+    const man = amount / 10000;
+    const formatted = man >= 10 ? man.toFixed(0) : man.toFixed(1).replace(/\.0$/, '');
+    return `¥${formatted}万`;
+  }
+  return formatCurrency(amount);
+}
+
 export const Dashboard: React.FC<DashboardProps> = ({
   subscriptions,
   exchangeRates = DEFAULT_EXCHANGE_RATES,
@@ -53,6 +69,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [usdInput, setUsdInput] = useState('');
   const [eurInput, setEurInput] = useState('');
   const [rateError, setRateError] = useState('');
+  const [selectedCashflowMonth, setSelectedCashflowMonth] = useState<string | null>(null);
 
   // アクティブなサブスクのみ集計
   const activeSubs = subscriptions.filter(isActiveSubscription);
@@ -101,6 +118,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // 決済方法別集計 (JPY換算)
   const paymentMethodSummaries = aggregateByPaymentMethod(activeSubs, exchangeRates);
+
+  // 今後12ヶ月の支払い予定 (JPY換算)
+  const cashflow = buildMonthlyCashflowForecast(activeSubs, exchangeRates);
+  const peakMonth = cashflow.peakMonthKey
+    ? cashflow.months.find((m) => m.monthKey === cashflow.peakMonthKey) ?? null
+    : null;
+  const selectedBucket = selectedCashflowMonth
+    ? cashflow.months.find((m) => m.monthKey === selectedCashflowMonth) ?? null
+    : null;
 
   return (
     <div className="space-y-6">
@@ -587,6 +613,155 @@ export const Dashboard: React.FC<DashboardProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 今後12ヶ月の支払い予定（キャッシュフロー予測） */}
+      {activeSubs.length > 0 && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-800">今後12ヶ月の支払い予定</h3>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span>
+                12ヶ月計{' '}
+                <strong className="text-slate-900">{formatCurrency(cashflow.totalJpy)}</strong>
+              </span>
+              {peakMonth && (
+                <span>
+                  最大:{' '}
+                  <strong className={peakMonth.hasLumpSum ? 'text-amber-700' : 'text-slate-900'}>
+                    {peakMonth.year}年{peakMonth.month}月 {formatCurrency(peakMonth.totalJpy)}
+                  </strong>
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+              通常月
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
+              年払い・四半期払い集中月
+            </span>
+            <span>月をクリックで内訳表示（解約予定は次回1回のみ計上）</span>
+          </div>
+
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 sm:gap-2 items-end">
+            {cashflow.months.map((m, idx) => {
+              const isSelected = selectedCashflowMonth === m.monthKey;
+              const heightPct =
+                cashflow.maxMonthlyJpy > 0 && m.totalJpy > 0
+                  ? Math.max(8, Math.round((m.totalJpy / cashflow.maxMonthlyJpy) * 100))
+                  : 0;
+              const showYear = idx === 0 || m.month === 1;
+
+              return (
+                <button
+                  key={m.monthKey}
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${m.year}年${m.month}月 ${formatCurrency(m.totalJpy)} (${m.events.length}件)`}
+                  onClick={() =>
+                    setSelectedCashflowMonth((prev) => (prev === m.monthKey ? null : m.monthKey))
+                  }
+                  className={`flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
+                    isSelected
+                      ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
+                      : 'border-transparent hover:bg-slate-50 hover:border-slate-200'
+                  }`}
+                >
+                  <span className="text-[10px] font-semibold text-slate-600 tabular-nums leading-none">
+                    {formatCompactYen(m.totalJpy)}
+                  </span>
+                  <div className="w-full h-24 flex items-end justify-center bg-slate-100/80 rounded-lg p-1">
+                    {heightPct > 0 && (
+                      <div
+                        style={{ height: `${heightPct}%` }}
+                        className={`w-full rounded-md transition-all ${
+                          m.hasLumpSum ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                      />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-700 leading-none">
+                    {m.month}月
+                  </span>
+                  <span className="text-[9px] text-slate-400 leading-none h-2.5">
+                    {showYear ? `${m.year}` : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedBucket && (
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-800">
+                  {selectedBucket.year}年{selectedBucket.month}月の引き落とし予定 (
+                  {selectedBucket.events.length}件 / 合計 {formatCurrency(selectedBucket.totalJpy)})
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCashflowMonth(null)}
+                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                >
+                  閉じる
+                </button>
+              </div>
+
+              {selectedBucket.events.length > 0 ? (
+                <ul className="divide-y divide-slate-200/70 text-xs">
+                  {selectedBucket.events.map((ev, idx) => (
+                    <li
+                      key={`${ev.subscription.id}-${ev.date}-${idx}`}
+                      className="py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                          {ev.date.slice(5).replace('-', '/')}
+                        </span>
+                        <span className="font-semibold text-slate-800 truncate">
+                          {ev.subscription.name}
+                        </span>
+                        {ev.isLumpSum && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-bold shrink-0">
+                            {ev.subscription.cycle === 'yearly'
+                              ? '年払い'
+                              : CYCLE_LABELS[ev.subscription.cycle].short}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold text-slate-900">
+                          {formatCurrency(ev.amountJpy)}
+                        </span>
+                        {ev.subscription.currency !== 'JPY' && (
+                          <span className="text-[11px] text-slate-500">
+                            ({formatCurrency(ev.subscription.price, ev.subscription.currency)})
+                          </span>
+                        )}
+                        {onSelectSubscription && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectSubscription(ev.subscription)}
+                            className="text-emerald-700 hover:text-emerald-800 font-semibold underline"
+                          >
+                            詳細
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">この月の引き落とし予定はありません。</p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
