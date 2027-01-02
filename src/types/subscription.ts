@@ -29,6 +29,7 @@ export interface Subscription {
   status: SubscriptionStatus;
   firstBillingDate?: string; // YYYY-MM-DD
   nextBillingDate: string;  // YYYY-MM-DD
+  canceledAt?: string;      // YYYY-MM-DD
   paymentMethod: string;
   cancelUrl?: string;
   cancelProcedureNote?: string;

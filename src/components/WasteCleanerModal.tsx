@@ -8,8 +8,10 @@ import {
   getMonthlyEquivalentJpy,
   getYearlyEquivalentJpy,
   formatCurrency,
+  formatLocalDate,
   getDaysUntilNextBilling,
   isWasteCandidate,
+  summarizeCanceledSavings,
 } from '../utils/calculations';
 import confetti from 'canvas-confetti';
 import { getSafeHttpUrl } from '../utils/storage';
@@ -58,6 +60,7 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
       onUpdateSubscription({
         ...sub,
         status: 'canceled',
+        canceledAt: sub.canceledAt ?? formatLocalDate(new Date()),
         updatedAt: new Date().toISOString(),
       });
     },
@@ -98,6 +101,9 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
   const savedAnnualSoFar = subscriptions
     .filter((s) => s.status === 'canceled' && justCanceledIds.includes(s.id))
     .reduce((acc, s) => acc + getYearlyEquivalentJpy(s, exchangeRates), 0);
+
+  // これまでの解約済みサブスク累計実績 (永続データベース)
+  const canceledSummary = summarizeCanceledSavings(subscriptions, exchangeRates);
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} labelledBy="waste-modal-title" maxWidthClass="max-w-2xl">
@@ -287,6 +293,48 @@ export const WasteCleanerModal: React.FC<WasteCleanerModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* これまでの解約累計（永続実績） */}
+        {canceledSummary.count > 0 && (
+          <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800">
+                これまでの解約累計（{canceledSummary.count}件）
+              </div>
+              <div className="text-xs text-slate-600">
+                <strong className="text-emerald-700">
+                  年間 {formatCurrency(canceledSummary.yearlyJpy)} 削減中
+                </strong>
+                <span className="ml-2 text-[11px] text-slate-500">
+                  （月 {formatCurrency(canceledSummary.monthlyJpy)}）
+                </span>
+              </div>
+            </div>
+
+            <ul className="divide-y divide-slate-200/70 max-h-36 overflow-y-auto text-xs">
+              {canceledSummary.items.map(({ sub, yearlyJpy }) => (
+                <li
+                  key={sub.id}
+                  className="py-1.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-slate-700 truncate block">
+                      {sub.name}
+                    </span>
+                    {sub.canceledAt && (
+                      <span className="text-[11px] text-slate-400">
+                        解約日: {sub.canceledAt}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-bold text-emerald-700 shrink-0">
+                    {formatCurrency(yearlyJpy)}/年
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* 閉じるボタン */}
         <div className="pt-4 border-t border-slate-100 mt-4 text-right">

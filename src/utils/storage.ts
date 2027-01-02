@@ -182,6 +182,15 @@ export function sanitizeSubscriptionRecord(raw: unknown): Subscription | null {
     ? formatLocalDate(new Date(parsedFirstDate.year, parsedFirstDate.month - 1, parsedFirstDate.day))
     : undefined;
 
+  const rawCanceledAt = typeof obj.canceledAt === 'string' ? obj.canceledAt.trim() : '';
+  const parsedCanceledAt = parseDateParts(rawCanceledAt);
+  const canceledAt =
+    status === 'canceled' && parsedCanceledAt
+      ? formatLocalDate(
+          new Date(parsedCanceledAt.year, parsedCanceledAt.month - 1, parsedCanceledAt.day)
+        )
+      : undefined;
+
   const rawNotify = Number(obj.notifyDaysBefore);
   const notifyDaysBefore =
     Number.isFinite(rawNotify) && rawNotify >= 0 ? Math.min(30, Math.floor(rawNotify)) : 3;
@@ -202,6 +211,7 @@ export function sanitizeSubscriptionRecord(raw: unknown): Subscription | null {
     status,
     firstBillingDate,
     nextBillingDate,
+    canceledAt,
     paymentMethod:
       typeof obj.paymentMethod === 'string' && obj.paymentMethod.trim()
         ? obj.paymentMethod.trim()

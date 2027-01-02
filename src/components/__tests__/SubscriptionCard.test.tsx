@@ -85,6 +85,25 @@ describe('SubscriptionCard', () => {
     expect(screen.queryByRole('link', { name: /Googleカレンダー/ })).not.toBeInTheDocument();
   });
 
+  it('shows canceledAt date label when present on canceled cards', () => {
+    render(
+      <SubscriptionCard
+        subscription={makeSub({
+          status: 'canceled',
+          nextBillingDate: '2026-06-01',
+          canceledAt: '2026-06-08',
+        })}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('解約日:')).toBeInTheDocument();
+    expect(screen.getByText('2026-06-08')).toBeInTheDocument();
+    expect(screen.queryByText('最終記録日:')).not.toBeInTheDocument();
+  });
+
   it('shows JPY equivalent estimate for foreign currency cards following custom rates', () => {
     render(
       <SubscriptionCard

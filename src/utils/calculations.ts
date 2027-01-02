@@ -524,6 +524,48 @@ export function buildMonthlyCashflowForecast(
   };
 }
 
+export interface CanceledSavingsItem {
+  sub: Subscription;
+  monthlyJpy: number;
+  yearlyJpy: number;
+}
+
+export interface CanceledSavingsSummary {
+  count: number;
+  monthlyJpy: number;
+  yearlyJpy: number;
+  items: CanceledSavingsItem[];
+}
+
+/**
+ * 解約済みサブスクの累計節約額・履歴を集計（JPY換算・解約日降順）
+ */
+export function summarizeCanceledSavings(
+  subscriptions: Subscription[],
+  rates: Record<Currency, number> = DEFAULT_EXCHANGE_RATES
+): CanceledSavingsSummary {
+  const items: CanceledSavingsItem[] = subscriptions
+    .filter((s) => s.status === 'canceled')
+    .map((sub) => ({
+      sub,
+      monthlyJpy: getMonthlyEquivalentJpy(sub, rates),
+      yearlyJpy: getYearlyEquivalentJpy(sub, rates),
+    }))
+    .sort(
+      (a, b) =>
+        (b.sub.canceledAt ?? '').localeCompare(a.sub.canceledAt ?? '') ||
+        b.sub.updatedAt.localeCompare(a.sub.updatedAt) ||
+        b.yearlyJpy - a.yearlyJpy
+    );
+
+  return {
+    count: items.length,
+    monthlyJpy: items.reduce((acc, item) => acc + item.monthlyJpy, 0),
+    yearlyJpy: items.reduce((acc, item) => acc + item.yearlyJpy, 0),
+    items,
+  };
+}
+
 /**
  * 通貨フォーマット (JPY, USD, EUR)
  */

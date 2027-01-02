@@ -11,6 +11,7 @@ import {
   isOverdueSubscription,
   aggregateByPaymentMethod,
   buildMonthlyCashflowForecast,
+  summarizeCanceledSavings,
 } from '../utils/calculations';
 import {
   CATEGORIES,
@@ -94,6 +95,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
     (acc, sub) => acc + getYearlyEquivalentJpy(sub, exchangeRates),
     0
   );
+
+  // これまでの解約済みサブスク累計実績 (JPY換算)
+  const canceledSummary = summarizeCanceledSavings(subscriptions, exchangeRates);
 
   // カテゴリ別集計 (JPY換算)
   const categoryTotals: Record<string, { total: number; count: number }> = {};
@@ -363,6 +367,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span>不要サブスク削減診断</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </div>
+          {canceledSummary.count > 0 && (
+            <div className="text-[11px] text-emerald-700 font-semibold mt-1.5 pt-1.5 border-t border-rose-200/70">
+              解約累計: {canceledSummary.count}件（年{formatCurrency(canceledSummary.yearlyJpy)}削減済）
+            </div>
+          )}
         </button>
       </div>
 

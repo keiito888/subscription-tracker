@@ -23,6 +23,7 @@ import {
   normalizePaymentMethod,
   aggregateByPaymentMethod,
   buildMonthlyCashflowForecast,
+  summarizeCanceledSavings,
   UNSET_PAYMENT_METHOD,
 } from '../calculations';
 
@@ -361,5 +362,48 @@ describe('calculations: 12-month cashflow forecast', () => {
 
     expect(forecast.totalJpy).toBe(forecast.months.reduce((acc, m) => acc + m.totalJpy, 0));
     expect(forecast.averageMonthlyJpy).toBe(Math.round(forecast.totalJpy / 12));
+  });
+});
+
+describe('calculations: canceled savings summary', () => {
+  it('sums canceled subscriptions in JPY and orders by canceledAt desc, updatedAt desc, yearlyJpy desc', () => {
+    const subs: Subscription[] = [
+      makeSub({
+        id: 'active-1',
+        name: 'Active App',
+        price: 5000,
+        status: 'active',
+      }),
+      makeSub({
+        id: 'c-old',
+        name: 'Older Canceled',
+        price: 1000,
+        status: 'canceled',
+        canceledAt: '2026-05-01',
+        updatedAt: '2026-05-01T00:00:00.000Z',
+      }),
+      makeSub({
+        id: 'c-new-usd',
+        name: 'Newer USD Canceled',
+        price: 10,
+        currency: 'USD', // 1600/mo, 19200/yr at 160
+        status: 'canceled',
+        canceledAt: '2026-06-01',
+        updatedAt: '2026-06-01T00:00:00.000Z',
+      }),
+      makeSub({
+        id: 'c-nodate',
+        name: 'No Date Canceled',
+        price: 500,
+        status: 'canceled',
+        updatedAt: '2026-04-01T00:00:00.000Z',
+      }),
+    ];
+
+    const summary = summarizeCanceledSavings(subs, { JPY: 1, USD: 160, EUR: 170 });
+    expect(summary.count).toBe(3);
+    expect(summary.monthlyJpy).toBe(3100);
+    expect(summary.yearlyJpy).toBe(37200);
+    expect(summary.items.map((i) => i.sub.id)).toEqual(['c-new-usd', 'c-old', 'c-nodate']);
   });
 });

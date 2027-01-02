@@ -147,6 +147,38 @@ describe('storage: URL sanitization & backup validation', () => {
     expect(parseBackupFile({ version: 2, subscriptions: 'not-array' })).toBeNull();
     expect(parseBackupFile(null)).toBeNull();
   });
+
+  it('preserves valid canceledAt only when status is canceled', () => {
+    const canceled = sanitizeSubscriptionRecord({
+      id: 'sub-c1',
+      name: 'Canceled App',
+      price: 500,
+      status: 'canceled',
+      nextBillingDate: '2026-06-01',
+      canceledAt: '2026/06/15',
+    });
+    expect(canceled?.canceledAt).toBe('2026-06-15');
+
+    const badDate = sanitizeSubscriptionRecord({
+      id: 'sub-c2',
+      name: 'Canceled Bad Date',
+      price: 500,
+      status: 'canceled',
+      nextBillingDate: '2026-06-01',
+      canceledAt: '2025-02-29',
+    });
+    expect(badDate?.canceledAt).toBeUndefined();
+
+    const activeWithCanceledAt = sanitizeSubscriptionRecord({
+      id: 'sub-c3',
+      name: 'Active App',
+      price: 500,
+      status: 'active',
+      nextBillingDate: '2026-06-01',
+      canceledAt: '2026-06-15',
+    });
+    expect(activeWithCanceledAt?.canceledAt).toBeUndefined();
+  });
 });
 
 describe('storage: CSV export & formula injection protection', () => {

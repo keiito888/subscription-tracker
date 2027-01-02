@@ -53,7 +53,13 @@ describe('WasteCleanerModal', () => {
     expect(confetti).toHaveBeenCalledWith(
       expect.objectContaining({ disableForReducedMotion: true })
     );
-    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ id: 'waste-1', status: 'canceled' }));
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'waste-1',
+        status: 'canceled',
+        canceledAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      })
+    );
 
     rerender(
       <WasteCleanerModal
@@ -105,5 +111,43 @@ describe('WasteCleanerModal', () => {
     await user.click(screen.getByRole('button', { name: '完了' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/今回の整理で年間削減達成/)).not.toBeInTheDocument();
+  });
+
+  it('persists cumulative canceled savings summary across modal reopen', () => {
+    const canceledSubs: Subscription[] = [
+      makeWasteSub({
+        id: 'c1',
+        name: 'Old Gym',
+        price: 3000,
+        status: 'canceled',
+        canceledAt: '2026-12-20',
+      }),
+      makeWasteSub({
+        id: 'c2',
+        name: 'Old Cloud',
+        price: 10,
+        currency: 'USD',
+        cycle: 'monthly',
+        status: 'canceled',
+        canceledAt: '2026-12-25',
+      }),
+    ];
+
+    render(
+      <WasteCleanerModal
+        isOpen={true}
+        onClose={vi.fn()}
+        subscriptions={canceledSubs}
+        exchangeRates={{ JPY: 1, USD: 160, EUR: 170 }}
+        onUpdateSubscription={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('これまでの解約累計（2件）')).toBeInTheDocument();
+    expect(screen.getByText('年間 ¥55,200 削減中')).toBeInTheDocument();
+    expect(screen.getByText('Old Cloud')).toBeInTheDocument();
+    expect(screen.getByText('解約日: 2026-12-25')).toBeInTheDocument();
+    expect(screen.getByText('Old Gym')).toBeInTheDocument();
+    expect(screen.getByText('解約日: 2026-12-20')).toBeInTheDocument();
   });
 });

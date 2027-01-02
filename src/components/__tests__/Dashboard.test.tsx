@@ -208,4 +208,16 @@ describe('Dashboard', () => {
     expect(septBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText(/2026年9月の引き落とし予定/)).not.toBeInTheDocument();
   });
+
+  it('shows cumulative canceled savings inside the waste potential card', () => {
+    const subs: Subscription[] = [
+      makeSub({ id: 'active-1', price: 1000, status: 'active' }),
+      makeSub({ id: 'c-1', name: 'Old App 1', price: 1000, status: 'canceled', canceledAt: '2026-06-01' }),
+      makeSub({ id: 'c-2', name: 'Old App 2', price: 2000, status: 'canceled', canceledAt: '2026-06-05' }),
+    ];
+
+    render(<Dashboard subscriptions={subs} onOpenWasteModal={vi.fn()} />);
+
+    expect(screen.getByText('解約累計: 2件（年¥36,000削減済）')).toBeInTheDocument();
+  });
 });

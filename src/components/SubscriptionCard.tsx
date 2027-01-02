@@ -132,9 +132,17 @@ export const SubscriptionCard: React.FC<SubscriptionCardProps> = ({
             <>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500 font-medium">
-                  {subscription.status === 'canceled' ? '最終記録日:' : '停止前の請求日:'}
+                  {subscription.status === 'canceled'
+                    ? subscription.canceledAt
+                      ? '解約日:'
+                      : '最終記録日:'
+                    : '停止前の請求日:'}
                 </span>
-                <span className="font-bold text-slate-700">{subscription.nextBillingDate}</span>
+                <span className="font-bold text-slate-700">
+                  {subscription.status === 'canceled' && subscription.canceledAt
+                    ? subscription.canceledAt
+                    : subscription.nextBillingDate}
+                </span>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500 font-medium">課金状態:</span>
