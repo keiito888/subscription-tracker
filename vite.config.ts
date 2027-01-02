@@ -67,6 +67,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (!url.href.startsWith(self.registration.scope)) return;
+  const swUrl = new URL('./sw.js', self.registration.scope);
+  if (url.pathname === swUrl.pathname) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
