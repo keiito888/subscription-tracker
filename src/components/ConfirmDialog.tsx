@@ -29,33 +29,35 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="flex items-start gap-3">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              variant === 'danger' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'
+              variant === 'danger'
+                ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400'
+                : 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
-            <h3 id="confirm-dialog-title" className="text-base font-bold text-slate-900">
+            <h3 id="confirm-dialog-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
               {title}
             </h3>
-            <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{message}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{message}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onCancel}
           aria-label="閉じる"
-          className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+      <div className="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+          className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
         >
           {cancelLabel}
         </button>

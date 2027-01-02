@@ -254,16 +254,16 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
       maxWidthClass="max-w-3xl"
     >
       {/* ヘッダー */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 flex items-center justify-center">
             <FileSpreadsheet className="w-5 h-5" />
           </div>
           <div>
-            <h3 id="mf-modal-title" className="text-lg font-bold text-slate-900">
+            <h3 id="mf-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
               マネーフォワード ME 家計簿CSV連携
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               明細から毎月の固定引き落とし・定期課金を自動検知して取り込みます
             </p>
           </div>
@@ -272,7 +272,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           type="button"
           onClick={handleClose}
           aria-label="閉じる"
-          className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -280,12 +280,12 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
 
       {/* 説明 & アップロードエリア */}
       <div className="mt-4 space-y-4">
-        <div className="p-3.5 bg-orange-50/60 border border-orange-200 rounded-2xl text-xs text-orange-900 space-y-1">
+        <div className="p-3.5 bg-orange-50/60 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/70 rounded-2xl text-xs text-orange-900 dark:text-orange-200 space-y-1">
           <div className="font-bold flex items-center gap-1.5">
-            <HelpCircle className="w-4 h-4 text-orange-600" />
+            <HelpCircle className="w-4 h-4 text-orange-600 dark:text-orange-400" />
             <span>マネーフォワード ME からのCSV出力方法</span>
           </div>
-          <p className="text-slate-600 leading-relaxed">
+          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
             マネーフォワード ME（Web版）にログイン →「家計」→「家計簿」→「収入・支出詳細」右上の「CSVダウンロード」より取得できます（Shift_JIS / UTF-8 両対応）。
           </p>
         </div>
@@ -297,19 +297,19 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           onDrop={handleDrop}
           className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all flex flex-col items-center justify-center gap-2 ${
             isDragging
-              ? 'border-orange-500 bg-orange-50/70'
-              : 'border-slate-200 hover:border-orange-400 bg-slate-50/50'
+              ? 'border-orange-500 bg-orange-50/70 dark:bg-orange-950/40'
+              : 'border-slate-200 dark:border-slate-700 hover:border-orange-400 dark:hover:border-orange-500 bg-slate-50/50 dark:bg-slate-800/50'
           }`}
         >
-          <div className="w-12 h-12 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center">
             <Upload className="w-6 h-6" />
           </div>
-          <div className="text-sm font-bold text-slate-800">
+          <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
             {isDragging
               ? 'ここにCSVファイルをドロップしてください'
               : 'マネーフォワード ME のCSVファイルをドラッグ＆ドロップ、または選択'}
           </div>
-          <p className="text-xs text-slate-500 max-w-sm">
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm">
             ファイルはすべてブラウザ内（ローカル）でのみ解析され、外部サーバーへ送信されることは一切ありません。
           </p>
 
@@ -327,7 +327,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
             <button
               type="button"
               onClick={handleLoadSample}
-              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 transition-colors flex items-center gap-1.5"
+              className="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs rounded-xl border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span>サンプルCSVで試す</span>
@@ -335,14 +335,14 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           </div>
 
           {isProcessing && (
-            <div className="flex items-center gap-2 text-xs text-orange-600 font-bold mt-2">
+            <div className="flex items-center gap-2 text-xs text-orange-600 dark:text-orange-400 font-bold mt-2">
               <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" />
               <span>明細CSVを解析中...</span>
             </div>
           )}
 
           {fileName && !isProcessing && (
-            <span className="text-xs text-emerald-700 font-medium mt-1">
+            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-1">
               読み込み完了: {fileName} ({totalRecordsParsed}行の明細)
             </span>
           )}
@@ -352,7 +352,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2"
+            className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
@@ -364,10 +364,10 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-slate-900">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   検出されたサブスク候補 ({matchResults.length}件)
                 </h4>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   (選択中: {selectedTotalCount}件)
                 </span>
               </div>
@@ -375,14 +375,14 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleAll}
-                  className="text-xs text-orange-600 hover:text-orange-700 font-semibold"
+                  className="text-xs text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-semibold"
                 >
                   {selectedIds.size === selectableResults.length ? '全選択を解除' : 'すべて選択'}
                 </button>
               )}
             </div>
 
-            <div className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-72 overflow-y-auto">
+            <div className="border border-slate-200 dark:border-slate-700 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
               {matchResults.map((result) => {
                 const { candidate: cand, action, diffs } = result;
                 const isUnchanged = action === 'unchanged';
@@ -394,12 +394,12 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                     key={cand.id}
                     className={`p-3.5 flex items-start gap-3 transition-colors ${
                       isUnchanged
-                        ? 'bg-slate-50/70 opacity-75 cursor-default'
+                        ? 'bg-slate-50/70 dark:bg-slate-800/40 opacity-75 cursor-default'
                         : isChecked
                         ? isUpdate
-                          ? 'bg-blue-50/50 cursor-pointer'
-                          : 'bg-orange-50/40 cursor-pointer'
-                        : 'hover:bg-slate-50 cursor-pointer'
+                          ? 'bg-blue-50/50 dark:bg-blue-950/40 cursor-pointer'
+                          : 'bg-orange-50/40 dark:bg-orange-950/30 cursor-pointer'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer'
                     }`}
                   >
                     <input
@@ -407,35 +407,35 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                       checked={isChecked}
                       disabled={isUnchanged}
                       onChange={() => !isUnchanged && handleToggleSelect(cand.id)}
-                      className="mt-0.5 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 disabled:opacity-50"
+                      className="mt-0.5 w-4 h-4 text-orange-600 rounded border-slate-300 dark:border-slate-600 focus:ring-orange-500 disabled:opacity-50"
                     />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900 truncate">
+                        <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                           {cand.name}
                         </span>
                         {action === 'unchanged' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-semibold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-semibold">
                             登録済（変更なし）
                           </span>
                         )}
                         {action === 'update' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 font-semibold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/70 font-semibold">
                             更新対象
                           </span>
                         )}
                         {action === 'create' && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-semibold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 font-semibold">
                             新規
                           </span>
                         )}
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold">
                           信頼度 {cand.similarityScore}%
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         <span>{cand.institution}</span>
                         <span>•</span>
                         <span>{cand.occurrences}回引き落とし</span>
@@ -444,11 +444,11 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                       </div>
 
                       {isUpdate && diffs.length > 0 && (
-                        <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-blue-900">
+                        <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-blue-900 dark:text-blue-200">
                           {diffs.map((d) => (
                             <li
                               key={d.field}
-                              className="px-2 py-0.5 rounded-lg bg-blue-100/80 border border-blue-200 font-medium"
+                              className="px-2 py-0.5 rounded-lg bg-blue-100/80 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 font-medium"
                             >
                               {d.label}: {d.before} → {d.after}
                             </li>
@@ -458,10 +458,10 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-sm font-black text-slate-900">
+                      <div className="text-sm font-black text-slate-900 dark:text-slate-100">
                         {formatCurrency(cand.amount)}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-slate-400 dark:text-slate-500">
                         {CYCLE_LABELS[cand.cycle]?.short || '月'}
                       </div>
                     </div>
@@ -473,15 +473,15 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
         )}
 
         {/* フッターアクション */}
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-          <span className="text-xs text-slate-500">
+        <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             ※ 取り込み後も自由に編集・削除できます
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
             >
               キャンセル
             </button>
@@ -489,7 +489,7 @@ export const MoneyForwardModal: React.FC<MoneyForwardModalProps> = ({
               type="button"
               disabled={selectedTotalCount === 0}
               onClick={handleConfirmImport}
-              className="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-xl shadow-sm shadow-orange-200 transition-all flex items-center gap-1.5"
+              className="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-xl shadow-sm shadow-orange-200 dark:shadow-none transition-all flex items-center gap-1.5"
             >
               <span>{confirmButtonLabel}</span>
               <ArrowRight className="w-3.5 h-3.5" />

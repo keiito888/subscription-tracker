@@ -16,6 +16,21 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
     <title>SubTrack - サブスク管理 &amp; 家計簿連携ツール</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('subtrack_theme_v1');
+          var prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = pref === 'dark' || (pref !== 'light' && prefersDark);
+          document.documentElement.classList.toggle('dark', Boolean(isDark));
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#059669');
+        } catch (e) {
+          // localStorage 無効時は既定テーマで表示
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

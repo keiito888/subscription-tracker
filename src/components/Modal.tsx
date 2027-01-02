@@ -109,7 +109,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center px-4 py-8 bg-slate-900/50 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center px-4 py-8 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -122,7 +122,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`bg-white rounded-3xl ${maxWidthClass} w-full p-6 shadow-2xl border border-slate-100 my-auto outline-none`}
+        className={`bg-white dark:bg-slate-900 rounded-3xl ${maxWidthClass} w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 my-auto outline-none`}
       >
         {children}
       </div>

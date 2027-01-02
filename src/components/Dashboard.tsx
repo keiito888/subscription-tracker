@@ -137,15 +137,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {overdueSubs.length > 0 && onRollForwardOverdue && (
         <div
           role="status"
-          className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div className="flex items-start gap-2.5 text-sm text-amber-900">
-            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+          <div className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
             <div>
               <div className="font-bold">
                 請求日を過ぎたままのサブスクが {overdueSubs.length} 件あります
               </div>
-              <div className="text-xs text-amber-800 mt-0.5 break-words">
+              <div className="text-xs text-amber-800 dark:text-amber-300 mt-0.5 break-words">
                 {overdueSubs.map((s) => s.name).join('、')}
               </div>
             </div>
@@ -161,7 +161,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
       {hasForeignCurrency && (
-        <div className="text-xs text-slate-600 bg-slate-100/80 border border-slate-200 rounded-xl px-3.5 py-2 space-y-2">
+        <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               ※ 外貨建てサブスクは参考レートで円換算して集計しています（1 USD = ¥{exchangeRates.USD} / 1 EUR = ¥{exchangeRates.EUR}）
@@ -175,7 +175,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   setRateError('');
                   setIsEditingRates(true);
                 }}
-                className="text-emerald-700 hover:text-emerald-800 font-semibold underline"
+                className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold underline"
               >
                 レート編集
               </button>
@@ -202,10 +202,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onUpdateExchangeRates({ JPY: 1, USD: usd, EUR: eur });
                 setIsEditingRates(false);
               }}
-              className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200"
+              className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-700"
             >
               <label className="inline-flex items-center gap-1">
-                <span className="font-semibold text-slate-700">1 USD = ¥</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">1 USD = ¥</span>
                 <input
                   type="number"
                   step="any"
@@ -215,11 +215,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     setUsdInput(e.target.value);
                     setRateError('');
                   }}
-                  className="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+                  className="w-20 px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
                 />
               </label>
               <label className="inline-flex items-center gap-1">
-                <span className="font-semibold text-slate-700">1 EUR = ¥</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">1 EUR = ¥</span>
                 <input
                   type="number"
                   step="any"
@@ -229,7 +229,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     setEurInput(e.target.value);
                     setRateError('');
                   }}
-                  className="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+                  className="w-20 px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
                 />
               </label>
               <button
@@ -245,7 +245,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   onUpdateExchangeRates({ ...DEFAULT_EXCHANGE_RATES });
                   setIsEditingRates(false);
                 }}
-                className="px-3 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold"
+                className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold"
               >
                 初期値に戻す
               </button>
@@ -255,14 +255,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   setRateError('');
                   setIsEditingRates(false);
                 }}
-                className="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-200 font-medium"
+                className="px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 font-medium"
               >
                 キャンセル
               </button>
               {rateError && (
                 <span
                   role="alert"
-                  className="w-full flex items-center gap-1 text-rose-700 font-medium"
+                  className="w-full flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium"
                 >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{rateError}</span>
@@ -275,34 +275,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* 4分割メイン指標カード */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 月額換算 */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">月額換算 合計</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <CreditCard className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
             {formatCurrency(totalMonthly)}
           </div>
-          <div className="text-xs text-slate-500 mt-2">
-            契約数: <span className="font-semibold text-slate-700">{activeSubs.length}件</span>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            契約数: <span className="font-semibold text-slate-700 dark:text-slate-200">{activeSubs.length}件</span>
           </div>
         </div>
 
         {/* 年間総コスト */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider">年間総支出 予測</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               ¥
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
             {formatCurrency(totalYearly)}
           </div>
-          <div className="text-xs text-slate-500 mt-2">
-            月平均: <span className="font-semibold text-slate-700">{formatCurrency(totalMonthly)}</span>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            月平均: <span className="font-semibold text-slate-700 dark:text-slate-200">{formatCurrency(totalMonthly)}</span>
           </div>
         </div>
 
@@ -310,19 +310,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div
           className={`p-5 rounded-2xl border shadow-sm transition-colors ${
             upcomingSubs.length > 0
-              ? 'bg-amber-50/60 border-amber-200 text-amber-900'
-              : 'bg-white border-slate-200 text-slate-900'
+              ? 'bg-amber-50/60 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-100'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               7日以内の更新
             </span>
             <div
               className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                 upcomingSubs.length > 0
-                  ? 'bg-amber-100 text-amber-700'
-                  : 'bg-slate-100 text-slate-500'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
               }`}
             >
               <Calendar className="w-4 h-4" />
@@ -330,9 +330,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             {upcomingSubs.length}
-            <span className="text-sm font-normal text-slate-600 ml-1">件</span>
+            <span className="text-sm font-normal text-slate-600 dark:text-slate-400 ml-1">件</span>
           </div>
-          <div className="text-xs text-slate-600 mt-2 truncate">
+          <div className="text-xs text-slate-600 dark:text-slate-300 mt-2 truncate">
             {upcomingSubs.length > 0 ? (
               <span>
                 最速: {upcomingSubs[0].sub.name} (
@@ -348,27 +348,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <button
           type="button"
           onClick={onOpenWasteModal}
-          className="text-left w-full bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200 p-5 rounded-2xl shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all group focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+          className="text-left w-full bg-gradient-to-br from-rose-50 to-orange-50 dark:from-rose-950/50 dark:to-orange-950/40 border border-rose-200 dark:border-rose-800/70 p-5 rounded-2xl shadow-sm cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all group focus:outline-none focus:ring-2 focus:ring-rose-500/40"
         >
-          <div className="flex items-center justify-between text-rose-700 mb-2">
+          <div className="flex items-center justify-between text-rose-700 dark:text-rose-300 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               節約ポテンシャル
             </span>
-            <span className="text-xs font-bold bg-rose-200/80 text-rose-800 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-bold bg-rose-200/80 dark:bg-rose-900/70 text-rose-800 dark:text-rose-200 px-2 py-0.5 rounded-full">
               {wasteItems.length}件
             </span>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-rose-700 tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold text-rose-700 dark:text-rose-300 tracking-tight">
             {formatCurrency(wasteYearlySavings)}
-            <span className="text-xs font-normal text-rose-600 ml-1">/年</span>
+            <span className="text-xs font-normal text-rose-600 dark:text-rose-400 ml-1">/年</span>
           </div>
-          <div className="flex items-center justify-between text-xs text-rose-700 font-medium mt-2">
+          <div className="flex items-center justify-between text-xs text-rose-700 dark:text-rose-300 font-medium mt-2">
             <span>不要サブスク削減診断</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </div>
           {canceledSummary.count > 0 && (
-            <div className="text-[11px] text-emerald-700 font-semibold mt-1.5 pt-1.5 border-t border-rose-200/70">
+            <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1.5 pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60">
               解約累計: {canceledSummary.count}件（年{formatCurrency(canceledSummary.yearlyJpy)}削減済）
             </div>
           )}
@@ -377,10 +377,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* 直近更新のアラートバナー (ある場合のみ強調表示) */}
       {upcomingSubs.length > 0 && (
-        <div className="bg-amber-50 border border-amber-300/80 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/70 rounded-2xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-            <h3 className="font-bold text-amber-900 text-sm sm:text-base">
+            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <h3 className="font-bold text-amber-900 dark:text-amber-200 text-sm sm:text-base">
               まもなく更新！解約・見直し確認アラート ({upcomingSubs.length}件)
             </h3>
           </div>
@@ -388,28 +388,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {upcomingSubs.map(({ sub, daysLeft }) => (
               <div
                 key={sub.id}
-                className="bg-white rounded-xl p-3.5 border border-amber-200 shadow-sm flex flex-col justify-between"
+                className="bg-white dark:bg-slate-900 rounded-xl p-3.5 border border-amber-200 dark:border-amber-800/70 shadow-sm flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-slate-800 text-sm truncate">{sub.name}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-100 text-sm truncate">{sub.name}</span>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                         daysLeft <= 1
-                          ? 'bg-rose-100 text-rose-700 animate-bounce motion-reduce:animate-none'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 animate-bounce motion-reduce:animate-none'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
                       }`}
                     >
                       {daysLeft === 0 ? '本日更新！' : `あと${daysLeft}日`}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 mb-2">
-                    更新日: <span className="font-semibold text-slate-700">{sub.nextBillingDate}</span> /{' '}
-                    <span className="font-semibold text-slate-800">{formatCurrency(sub.price, sub.currency)}</span>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+                    更新日: <span className="font-semibold text-slate-700 dark:text-slate-200">{sub.nextBillingDate}</span> /{' '}
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">{formatCurrency(sub.price, sub.currency)}</span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
                   {(() => {
                     const safeCancelUrl = getSafeHttpUrl(sub.cancelUrl);
                     return safeCancelUrl ? (
@@ -417,19 +417,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         href={safeCancelUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-semibold underline"
+                        className="inline-flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold underline"
                       >
                         解約ページ直通
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     ) : (
-                      <span className="text-[11px] text-slate-400">解約URL未設定</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500">解約URL未設定</span>
                     );
                   })()}
                   {onSelectSubscription && (
                     <button
                       onClick={() => onSelectSubscription(sub)}
-                      className="text-xs text-slate-600 hover:text-slate-900 font-medium"
+                      className="text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-medium"
                     >
                       詳細確認
                     </button>
@@ -443,26 +443,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* カテゴリ別内訳 */}
       {sortedCategories.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-800 mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-3 flex flex-wrap items-center justify-between gap-2">
             <span>カテゴリ別支出割合</span>
             {selectedCategory !== 'all' && onSelectCategory ? (
               <button
                 type="button"
                 onClick={() => onSelectCategory('all')}
-                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 underline"
               >
                 絞り込み解除
               </button>
             ) : (
-              <span className="text-xs font-normal text-slate-500">
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                 {onSelectCategory ? '月額換算ベース（クリックで絞り込み）' : '月額換算ベース'}
               </span>
             )}
           </h3>
 
           {/* ビジュアル積層バー */}
-          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex mb-4">
+          <div className="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex mb-4">
             {sortedCategories.map(({ catKey, info, percent }) => (
               <div
                 key={catKey}
@@ -484,11 +484,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: info.color }}
                     />
-                    <span className="text-xs font-semibold text-slate-700 truncate">{info.name}</span>
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{info.name}</span>
                   </div>
                   <div className="flex items-baseline justify-between mt-1">
-                    <span className="text-sm font-bold text-slate-900">{formatCurrency(total)}/月</span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{formatCurrency(total)}/月</span>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
                       {count}件 ({percent.toFixed(0)}%)
                     </span>
                   </div>
@@ -504,8 +504,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => onSelectCategory(catKey)}
                     className={`text-left p-2.5 rounded-xl border transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
-                        : 'border-slate-100 bg-slate-50/50 hover:border-slate-300'
+                        ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/50 dark:border-emerald-600 ring-1 ring-emerald-200 dark:ring-emerald-800'
+                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
                     {content}
@@ -516,7 +516,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               return (
                 <div
                   key={catKey}
-                  className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between"
+                  className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/60 flex flex-col justify-between"
                 >
                   {content}
                 </div>
@@ -528,26 +528,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* 決済方法別内訳 */}
       {paymentMethodSummaries.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-800 mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-3 flex flex-wrap items-center justify-between gap-2">
             <span>決済方法別支出割合</span>
             {selectedPaymentMethod !== 'all' && onSelectPaymentMethod ? (
               <button
                 type="button"
                 onClick={() => onSelectPaymentMethod('all')}
-                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline"
+                className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 underline"
               >
                 絞り込み解除
               </button>
             ) : (
-              <span className="text-xs font-normal text-slate-500">
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                 {onSelectPaymentMethod ? '月額換算ベース（クリックで絞り込み）' : '月額換算ベース'}
               </span>
             )}
           </h3>
 
           {/* ビジュアル積層バー */}
-          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex mb-4">
+          <div className="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex mb-4">
             {paymentMethodSummaries.map((item, idx) => (
               <div
                 key={item.paymentMethod}
@@ -574,21 +574,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       style={{ backgroundColor: color }}
                     />
                     <span
-                      className="text-xs font-semibold text-slate-700 truncate"
+                      className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate"
                       title={item.paymentMethod}
                     >
                       {item.paymentMethod}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 mt-1">
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       {formatCurrency(item.monthlyTotal)}/月
                     </span>
-                    <span className="text-[11px] text-slate-400 shrink-0">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
                       {item.count}件 ({item.percent.toFixed(0)}%)
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     年額 {formatCurrency(item.yearlyTotal)}
                   </div>
                 </>
@@ -603,8 +603,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     onClick={() => onSelectPaymentMethod(item.paymentMethod)}
                     className={`text-left p-2.5 rounded-xl border transition-colors flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
-                        : 'border-slate-100 bg-slate-50/50 hover:border-slate-300'
+                        ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/50 dark:border-emerald-600 ring-1 ring-emerald-200 dark:ring-emerald-800'
+                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
                     {content}
@@ -615,7 +615,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               return (
                 <div
                   key={item.paymentMethod}
-                  className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col justify-between"
+                  className="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/60 flex flex-col justify-between"
                 >
                   {content}
                 </div>
@@ -627,18 +627,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* 今後12ヶ月の支払い予定（キャッシュフロー予測） */}
       {activeSubs.length > 0 && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-800">今後12ヶ月の支払い予定</h3>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">今後12ヶ月の支払い予定</h3>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
               <span>
                 12ヶ月計{' '}
-                <strong className="text-slate-900">{formatCurrency(cashflow.totalJpy)}</strong>
+                <strong className="text-slate-900 dark:text-slate-100">{formatCurrency(cashflow.totalJpy)}</strong>
               </span>
               {peakMonth && (
                 <span>
                   最大:{' '}
-                  <strong className={peakMonth.hasLumpSum ? 'text-amber-700' : 'text-slate-900'}>
+                  <strong className={peakMonth.hasLumpSum ? 'text-amber-700 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}>
                     {peakMonth.year}年{peakMonth.month}月 {formatCurrency(peakMonth.totalJpy)}
                   </strong>
                 </span>
@@ -646,7 +646,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
               通常月
@@ -678,14 +678,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   }
                   className={`flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
                     isSelected
-                      ? 'border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-200'
-                      : 'border-transparent hover:bg-slate-50 hover:border-slate-200'
+                      ? 'border-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/50 dark:border-emerald-600 ring-1 ring-emerald-200 dark:ring-emerald-800'
+                      : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-slate-200 dark:hover:border-slate-700'
                   }`}
                 >
-                  <span className="text-[10px] font-semibold text-slate-600 tabular-nums leading-none">
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums leading-none">
                     {formatCompactYen(m.totalJpy)}
                   </span>
-                  <div className="w-full h-24 flex items-end justify-center bg-slate-100/80 rounded-lg p-1">
+                  <div className="w-full h-24 flex items-end justify-center bg-slate-100/80 dark:bg-slate-800 rounded-lg p-1">
                     {heightPct > 0 && (
                       <div
                         style={{ height: `${heightPct}%` }}
@@ -695,10 +695,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       />
                     )}
                   </div>
-                  <span className="text-[11px] font-bold text-slate-700 leading-none">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-none">
                     {m.month}月
                   </span>
-                  <span className="text-[9px] text-slate-400 leading-none h-2.5">
+                  <span className="text-[9px] text-slate-400 dark:text-slate-500 leading-none h-2.5">
                     {showYear ? `${m.year}` : ''}
                   </span>
                 </button>
@@ -707,37 +707,37 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {selectedBucket && (
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold text-slate-800">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
                   {selectedBucket.year}年{selectedBucket.month}月の引き落とし予定 (
                   {selectedBucket.events.length}件 / 合計 {formatCurrency(selectedBucket.totalJpy)})
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedCashflowMonth(null)}
-                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline"
                 >
                   閉じる
                 </button>
               </div>
 
               {selectedBucket.events.length > 0 ? (
-                <ul className="divide-y divide-slate-200/70 text-xs">
+                <ul className="divide-y divide-slate-200/70 dark:divide-slate-700/70 text-xs">
                   {selectedBucket.events.map((ev, idx) => (
                     <li
                       key={`${ev.subscription.id}-${ev.date}-${idx}`}
                       className="py-2 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                           {ev.date.slice(5).replace('-', '/')}
                         </span>
-                        <span className="font-semibold text-slate-800 truncate">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                           {ev.subscription.name}
                         </span>
                         {ev.isLumpSum && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-bold shrink-0">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 font-bold shrink-0">
                             {ev.subscription.cycle === 'yearly'
                               ? '年払い'
                               : CYCLE_LABELS[ev.subscription.cycle].short}
@@ -745,11 +745,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-bold text-slate-900">
+                        <span className="font-bold text-slate-900 dark:text-slate-100">
                           {formatCurrency(ev.amountJpy)}
                         </span>
                         {ev.subscription.currency !== 'JPY' && (
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
                             ({formatCurrency(ev.subscription.price, ev.subscription.currency)})
                           </span>
                         )}
@@ -757,7 +757,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectSubscription(ev.subscription)}
-                            className="text-emerald-700 hover:text-emerald-800 font-semibold underline"
+                            className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold underline"
                           >
                             詳細
                           </button>
@@ -767,7 +767,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-500">この月の引き落とし予定はありません。</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">この月の引き落とし予定はありません。</p>
               )}
             </div>
           )}

@@ -40,6 +40,16 @@ import {
   registerServiceWorker,
   type BeforeInstallPromptEvent,
 } from './utils/pwa';
+import {
+  THEME_STORAGE_KEY,
+  applyResolvedTheme,
+  getNextThemePreference,
+  isThemePreference,
+  loadThemePreference,
+  resolveTheme,
+  saveThemePreference,
+  type ThemePreference,
+} from './utils/theme';
 
 interface ToastMessage {
   id: number;
@@ -69,6 +79,9 @@ export const App: React.FC = () => {
   const [isRollForwardConfirmOpen, setIsRollForwardConfirmOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category | 'all'>('all');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() =>
+    loadThemePreference()
+  );
   const [online, setOnline] = useState<boolean>(() => isOnline());
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -140,6 +153,19 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  // テーマ反映および OS 設定変更の監視
+  useEffect(() => {
+    applyResolvedTheme(resolveTheme(themePreference));
+    if (themePreference !== 'system') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      applyResolvedTheme(resolveTheme('system', mql.matches));
+    };
+    mql.addEventListener('change', handleChange);
+    return () => mql.removeEventListener('change', handleChange);
+  }, [themePreference]);
+
   const handleInstallApp = useCallback(async () => {
     if (!deferredInstallPrompt) return;
     await deferredInstallPrompt.prompt();
@@ -152,6 +178,11 @@ export const App: React.FC = () => {
   // マルチタブ間の localStorage 更新を同期
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY) {
+        setThemePreference(isThemePreference(event.newValue) ? event.newValue : 'system');
+        return;
+      }
+
       if (event.key === EXCHANGE_RATES_STORAGE_KEY) {
         if (event.newValue === null) {
           setExchangeRates({ ...DEFAULT_EXCHANGE_RATES });
@@ -348,11 +379,23 @@ export const App: React.FC = () => {
     setSelectedPaymentMethod((prev) => (method === 'all' || prev === method ? 'all' : method));
   }, []);
 
+  const handleCycleTheme = useCallback(() => {
+    const next = getNextThemePreference(themePreference);
+    setThemePreference(next);
+    const saved = saveThemePreference(next);
+    if (!saved) {
+      showToast(
+        'テーマ設定の保存に失敗しました。ブラウザの保存容量やプライベートモード設定を確認してください。',
+        'error'
+      );
+    }
+  }, [themePreference, showToast]);
+
   // 無駄サブスク（断捨離推奨）件数
   const wasteCount = subscriptions.filter((s) => isWasteCandidate(s, exchangeRates)).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
       {/* ナビゲーションバー */}
       <Header
         onOpenAddModal={handleOpenAdd}
@@ -363,6 +406,8 @@ export const App: React.FC = () => {
         wasteCount={wasteCount}
         canInstallApp={deferredInstallPrompt !== null}
         onInstallApp={handleInstallApp}
+        themePreference={themePreference}
+        onCycleTheme={handleCycleTheme}
       />
 
       {/* メインコンテンツ */}
@@ -370,10 +415,10 @@ export const App: React.FC = () => {
         {isDataCorrupted && (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-800"
+            className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-800 dark:text-rose-200"
           >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <p className="leading-relaxed font-medium">
                 保存データの読み込みに失敗したためサンプルデータを表示しています（破損データはブラウザ内に退避済み）。バックアップファイルから復元してください。
               </p>
@@ -382,7 +427,7 @@ export const App: React.FC = () => {
               type="button"
               onClick={() => setIsDataCorrupted(false)}
               aria-label="警告を閉じる"
-              className="p-1 rounded-lg hover:bg-rose-100 transition-colors shrink-0"
+              className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -392,9 +437,9 @@ export const App: React.FC = () => {
         {!online && (
           <div
             role="status"
-            className="bg-slate-100 border border-slate-300 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-700 font-medium"
+            className="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-200 font-medium"
           >
-            <WifiOff className="w-4 h-4 text-slate-500 shrink-0" />
+            <WifiOff className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>
               オフラインで動作中です。データはこのブラウザ内に保存され、そのまま確認・編集できます。
             </span>
@@ -404,10 +449,10 @@ export const App: React.FC = () => {
         {applyPwaUpdate && (
           <div
             role="status"
-            className="bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-900"
+            className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-900 dark:text-emerald-200"
           >
             <div className="flex items-center gap-2 font-semibold">
-              <RefreshCw className="w-4 h-4 text-emerald-600 shrink-0" />
+              <RefreshCw className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>新しいバージョンの SubTrack が利用可能です</span>
             </div>
             <div className="flex items-center gap-2">
@@ -422,7 +467,7 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => setApplyPwaUpdate(null)}
                 aria-label="更新通知を閉じる"
-                className="p-1 rounded-lg hover:bg-emerald-100 transition-colors"
+                className="p-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -447,10 +492,10 @@ export const App: React.FC = () => {
         {/* サブスク一覧セクション */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               契約サブスク一覧
             </h2>
-            <span className="text-xs text-slate-500 font-medium">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               合計 {subscriptions.length} 件登録
             </span>
           </div>
@@ -471,10 +516,10 @@ export const App: React.FC = () => {
       </main>
 
       {/* フッター */}
-      <footer className="border-t border-slate-200 bg-white py-6 mt-12 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-6 mt-12 text-center text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-700">SubTrack</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200">SubTrack</span>
             <span>—</span>
             <span>マネーフォワード ME 連携 &amp; サブスク断捨離ツール</span>
           </div>
@@ -489,21 +534,21 @@ export const App: React.FC = () => {
           aria-live="polite"
           className={`fixed bottom-5 right-5 z-50 max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg border text-xs font-semibold ${
             toast.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-800'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              ? 'bg-rose-50 dark:bg-rose-950 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+              : 'bg-emerald-50 dark:bg-emerald-950 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
           }`}
         >
           {toast.type === 'error' ? (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
           )}
           <span className="leading-snug">{toast.text}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
             aria-label="通知を閉じる"
-            className="p-1 rounded-lg hover:bg-black/5 transition-colors ml-1"
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors ml-1"
           >
             <X className="w-3.5 h-3.5" />
           </button>

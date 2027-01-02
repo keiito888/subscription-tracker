@@ -3,6 +3,7 @@ import { render, screen, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../../App';
 import { STORAGE_KEY, CORRUPTED_BACKUP_KEY, EXCHANGE_RATES_STORAGE_KEY } from '../../utils/storage';
+import { THEME_STORAGE_KEY } from '../../utils/theme';
 import { formatLocalDate } from '../../utils/calculations';
 
 describe('App persistence and multi-tab sync', () => {
@@ -14,6 +15,7 @@ describe('App persistence and multi-tab sync', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     localStorage.clear();
+    document.documentElement.classList.remove('dark');
   });
 
   it('shows corruption alert and preserves raw corrupted data when localStorage JSON is broken', () => {
@@ -383,5 +385,43 @@ describe('App persistence and multi-tab sync', () => {
       USD: 160,
       EUR: 170,
     });
+  });
+
+  it('cycles theme preference, persists to localStorage, toggles html.dark, and syncs via storage event', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    render(<App />);
+
+    // Initial: system (matchMedia unavailable -> light)
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // system -> light
+    await user.click(screen.getByRole('button', { name: 'テーマ切替: 現在システム（クリックでライト）' }));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // light -> dark
+    await user.click(screen.getByRole('button', { name: 'テーマ切替: 現在ライト（クリックでダーク）' }));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    // dark -> system
+    await user.click(screen.getByRole('button', { name: 'テーマ切替: 現在ダーク（クリックでシステム）' }));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // Multi-tab sync -> dark
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: THEME_STORAGE_KEY,
+          newValue: 'dark',
+        })
+      );
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'テーマ切替: 現在ダーク（クリックでシステム）' })
+    ).toBeInTheDocument();
   });
 });

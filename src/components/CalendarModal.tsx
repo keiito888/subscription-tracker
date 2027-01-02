@@ -55,16 +55,16 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} labelledBy="calendar-modal-title" maxWidthClass="max-w-xl">
       {/* ヘッダー */}
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
-            <Calendar className="w-5 h-5 text-blue-600" />
+          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <Calendar className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h3 id="calendar-modal-title" className="text-lg font-bold text-slate-900">
+            <h3 id="calendar-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
               更新日リマインダー &amp; カレンダー連携
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               スマホやPCのカレンダーに更新日を登録し、解約忘れを防止
             </p>
           </div>
@@ -73,7 +73,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="閉じる"
-          className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -81,30 +81,30 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
 
       <div className="mt-4 space-y-4">
         {/* iCalダウンロード */}
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5 text-slate-700" />
-              <span className="text-sm font-bold text-slate-900">
+              <Smartphone className="w-5 h-5 text-slate-700 dark:text-slate-300" />
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 カレンダーファイル (.ics) 一括エクスポート
               </span>
             </div>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             契約中・無料体験中・解約予定のサブスクの次回更新日・金額・解約リンクを含んだカレンダーファイルを書き出します。iPhoneのカレンダー、Googleカレンダー、Outlookにまとめてインポートでき、各サブスクで設定した事前通知日数でアラームが設定されます。
           </p>
-          <label className="flex items-start gap-2 pt-1 cursor-pointer text-xs text-slate-700">
+          <label className="flex items-start gap-2 pt-1 cursor-pointer text-xs text-slate-700 dark:text-slate-200">
             <input
               type="checkbox"
               checked={includeRecurrence}
               onChange={(e) => setIncludeRecurrence(e.target.checked)}
-              className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+              className="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 dark:border-slate-600 focus:ring-blue-500"
             />
             <span>
               <span className="font-semibold">
                 契約中サブスクを請求周期に合わせて繰り返し予定にする（RRULE）
               </span>
-              <span className="block text-[11px] text-slate-500 mt-0.5">
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 ※ 無料体験中・解約予定のサブスクは単発イベントとして出力されます
               </span>
             </span>
@@ -123,36 +123,36 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
         </div>
 
         {/* Google カレンダー */}
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-emerald-600" />
-            <span className="text-sm font-bold text-slate-900">Google カレンダー個別追加</span>
+            <Calendar className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">Google カレンダー個別追加</span>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            各サブスクカードの右下にある「カレンダー追加アイコン（<Calendar className="w-3.5 h-3.5 inline mx-0.5 text-blue-600" />）」をクリックすると、ワンタップでGoogleカレンダーにリマインダーを登録できます。
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            各サブスクカードの右下にある「カレンダー追加アイコン（<Calendar className="w-3.5 h-3.5 inline mx-0.5 text-blue-600 dark:text-blue-400" />）」をクリックすると、ワンタップでGoogleカレンダーにリマインダーを登録できます。
           </p>
         </div>
 
         {/* ブラウザ通知 */}
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell className="w-5 h-5 text-amber-600" />
-              <span className="text-sm font-bold text-slate-900">ブラウザ通知</span>
+              <Bell className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">ブラウザ通知</span>
             </div>
             {notifPermission === 'granted' && (
-              <span className="text-xs text-emerald-700 font-bold flex items-center gap-1">
+              <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-4 h-4" />
                 有効化済み
               </span>
             )}
             {notifPermission === 'denied' && (
-              <span className="text-xs text-rose-700 font-bold bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg">
+              <span className="text-xs text-rose-700 dark:text-rose-300 font-bold bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 px-2 py-0.5 rounded-lg">
                 ブロック中
               </span>
             )}
             {notifPermission === 'unsupported' && (
-              <span className="text-xs text-slate-600 font-bold bg-slate-200 px-2 py-0.5 rounded-lg">
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-bold bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded-lg">
                 非対応
               </span>
             )}
@@ -166,7 +166,7 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
               </button>
             )}
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             {notifPermission === 'denied'
               ? 'ブラウザの設定で通知がブロックされています。サイト設定から通知を許可してください。'
               : notifPermission === 'unsupported'
@@ -176,11 +176,11 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({
         </div>
       </div>
 
-      <div className="pt-4 border-t border-slate-100 mt-4 text-right">
+      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 mt-4 text-right">
         <button
           type="button"
           onClick={onClose}
-          className="px-5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
+          className="px-5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-colors"
         >
           閉じる
         </button>

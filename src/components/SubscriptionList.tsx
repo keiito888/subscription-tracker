@@ -160,18 +160,18 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
   return (
     <div className="space-y-4">
       {/* 検索・操作ツールバー */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           {/* 検索バー */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               aria-label="サブスク名、決済方法、メモで検索"
               placeholder="サブスク名、決済方法、メモで検索..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+              className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
             />
           </div>
 
@@ -183,7 +183,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 aria-label="カテゴリで絞り込み"
                 value={currentCategory}
                 onChange={(e) => handleCategoryChange(e.target.value as Category | 'all')}
-                className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 pr-7 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="all">すべてのカテゴリ</option>
                 {Object.values(CATEGORIES).map((cat) => (
@@ -200,7 +200,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 aria-label="決済方法で絞り込み"
                 value={effectivePaymentMethod}
                 onChange={(e) => handlePaymentMethodChange(e.target.value)}
-                className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 pr-7 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="all">すべての決済方法</option>
                 {paymentMethods.map((method) => (
@@ -217,7 +217,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
                 aria-label="並び順"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 pr-7 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 pr-7 text-slate-700 dark:text-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="date_asc">更新が近い順</option>
                 <option value="date_desc">更新が遠い順</option>
@@ -237,7 +237,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'all'
                 ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             すべて ({counts.all})
@@ -247,7 +247,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors flex items-center gap-1 ${
               activeTab === 'upcoming'
                 ? 'bg-amber-600 text-white shadow-sm'
-                : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
+                : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70 dark:hover:bg-amber-900/50'
             }`}
           >
             <span>7日以内更新</span>
@@ -258,7 +258,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors flex items-center gap-1 ${
               activeTab === 'waste'
                 ? 'bg-rose-600 text-white shadow-sm'
-                : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200'
+                : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70 dark:hover:bg-rose-900/50'
             }`}
           >
             <Sparkles className="w-3 h-3" />
@@ -270,7 +270,7 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'trial'
                 ? 'bg-purple-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             無料体験中 ({counts.trial})
@@ -279,8 +279,8 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('active')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'active'
-                ? 'bg-slate-800 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             課金中 ({counts.active})
@@ -289,8 +289,8 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
             onClick={() => setActiveTab('inactive')}
             className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
               activeTab === 'inactive'
-                ? 'bg-slate-600 text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-slate-600 dark:bg-slate-500 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             }`}
           >
             解約済・停止中 ({counts.inactive})
@@ -313,14 +313,14 @@ export const SubscriptionList: React.FC<SubscriptionListProps> = ({
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+          <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mx-auto mb-3">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h4 className="text-base font-bold text-slate-700 mb-1">
+          <h4 className="text-base font-bold text-slate-700 dark:text-slate-200 mb-1">
             該当するサブスクが見つかりませんでした
           </h4>
-          <p className="text-xs text-slate-500 mb-4 max-w-sm mx-auto">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 max-w-sm mx-auto">
             検索キーワードやフィルター条件を変更するか、新しいサブスクを登録してください。
           </p>
           <button
